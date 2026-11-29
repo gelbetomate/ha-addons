@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.183
+
+- Suppress the audio page during remote playback so it does not switch away
+  from an active video stream.
+
 ## 0.5.182
 
 - Add the UMP audio stream ID and AMSNetID to outbound PCM datagrams; retain
