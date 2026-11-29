@@ -69,6 +69,8 @@ async function runVideo({
   udpSend,
   log,
   streamConfig,
+  audioTransport,
+  audioPort = 35000,
   filePath,
   source,
   remoteHost,

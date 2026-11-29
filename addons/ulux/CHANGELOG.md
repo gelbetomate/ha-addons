@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.178
+
+- Fix audio-enabled file video aborting before the first frame because the
+  configured audio transport and port were not available inside the runner.
+
 ## 0.5.177
 
 - Add a Devices-tab button to stream the Wikimedia Commons Big Buck Bunny clip
