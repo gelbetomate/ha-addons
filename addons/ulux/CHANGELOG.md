@@ -1,5 +1,12 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.179
+
+- Keep finite remote video loops inside FFmpeg to avoid repeatedly restarting
+  the video and audio pipeline.
+- Log FFmpeg errors and warn if an audio-enabled source produces no decoded
+  audio data; log the first successful outbound audio packet.
+
 ## 0.5.178
 
 - Fix audio-enabled file video aborting before the first frame because the

@@ -86,7 +86,7 @@ function createAudioTransport({
     }
   });
 
-  function send(remoteHost, data, remotePort = port) {
+  function send(remoteHost, data, remotePort = port, onSent) {
     if (!remoteHost || !Buffer.isBuffer(data)) {
       throw new TypeError('Audio send requires a remote host and Buffer payload');
     }
@@ -96,6 +96,7 @@ function createAudioTransport({
         log.error(`Audio UDP send error to ${remoteHost}:${remotePort}: ${err.message}`);
       } else {
         log.debug(`Audio UDP sent ${data.length} bytes to ${remoteHost}:${remotePort}`);
+        onSent?.();
       }
     });
   }
@@ -144,6 +145,7 @@ function createPcmSender({ send, remoteHost, remotePort, codec, includeHeader = 
   let sequence = 0;
   let pending = Buffer.alloc(0);
   let timer = null;
+  let firstPacketSent = false;
 
   function flush() {
     if (pending.length < info.payloadBytes) return;
@@ -157,7 +159,11 @@ function createPcmSender({ send, remoteHost, remotePort, codec, includeHeader = 
       payload.copy(packet, 4);
     }
     sequence = (sequence + 1) & 0xFFFF;
-    send(remoteHost, packet, remotePort);
+    send(remoteHost, packet, remotePort, () => {
+      if (firstPacketSent) return;
+      firstPacketSent = true;
+      log.info(`First outbound audio UDP packet sent to ${remoteHost}:${remotePort}`);
+    });
   }
 
   return {

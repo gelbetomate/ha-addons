@@ -496,7 +496,8 @@ The **Big Buck Bunny + Audio** button streams the [Wikimedia Commons source
 file](https://commons.wikimedia.org/wiki/File:Big_buck_bunny_720p_5mb.webm)
 directly; it is not bundled with the add-on. The file is licensed under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The Commons
-file page lists Sahilgrewalhere as its uploader.
+file page lists Sahilgrewalhere as its uploader. The remote file loops within
+FFmpeg so its audio/video pipeline is not restarted at each loop boundary.
 
 Video is sampled to `stream.max_fps` (default `10`) before transmission so
 frames the display cannot consume are dropped rather than queued and played

@@ -130,12 +130,13 @@ async function runVideo({
 
   while (!state.stop) {
     const isFile = !/^[a-z][a-z\d+\-.]*:\/\//i.test(input);
+    const loopInFfmpeg = loop && (isFile || realtime);
     const ffmpeg = spawn('ffmpeg', [
       '-hide_banner',
       '-loglevel', 'error',
       '-nostdin',
       ...(isFile || realtime ? ['-re'] : []),
-      ...(isFile && loop ? ['-stream_loop', '-1'] : []),
+      ...(loopInFfmpeg ? ['-stream_loop', '-1'] : []),
       '-i', input,
       '-map', '0:v:0',
       '-vf', `fps=${maxFps},scale=${width}:${height}`,
@@ -157,6 +158,10 @@ async function runVideo({
         ? ['ignore', 'pipe', 'pipe', 'pipe']
         : ['ignore', 'pipe', 'pipe'],
     });
+    ffmpeg.stderr.on('data', (chunk) => {
+      const message = chunk.toString().trim();
+      if (message) log.error(`FFmpeg for ${switchId}: ${message}`);
+    });
     state.process = ffmpeg;
     const audioSender = audio && audioTransport
       ? audioTransport.createSender({
@@ -166,7 +171,12 @@ async function runVideo({
         includeHeader: false,
       })
       : null;
-    if (audioSender) {
+    const audioPipe = audioSender ? ffmpeg.stdio[3] : null;
+    let audioOutputStarted = false;
+    let audioNoDataTimer = null;
+    let audioRemoteStarted = false;
+    if (audioSender && audioPipe) {
+      log.info(`Starting outbound audio stream for ${switchId} to ${remoteHost}:${audioPort}`);
       const control = buildTelegramForDevice(
         deviceId,
         frameVersion,
@@ -177,9 +187,30 @@ async function runVideo({
         }),
       );
       udpSend(remoteHost, remotePort, control);
+      audioRemoteStarted = true;
+      audioSender.start();
+      audioNoDataTimer = setTimeout(() => {
+        if (!audioOutputStarted && !state.stop) {
+          log.warning(`FFmpeg has produced no decoded audio for ${switchId} after 5 seconds`);
+        }
+      }, 5000);
+      audioPipe.on('data', (chunk) => {
+        if (!audioOutputStarted) {
+          audioOutputStarted = true;
+          clearTimeout(audioNoDataTimer);
+          audioNoDataTimer = null;
+          log.info(`FFmpeg audio output started for ${switchId} (${chunk.length} initial bytes)`);
+        }
+        audioSender.push(chunk);
+      });
+      ffmpeg.once('close', () => {
+        if (audioNoDataTimer) clearTimeout(audioNoDataTimer);
+      });
+    } else if (audio) {
+      log.error(
+        `Audio requested for ${switchId}, but ${audioSender ? 'FFmpeg audio pipe' : 'audio transport'} is unavailable`
+      );
     }
-    audioSender?.start();
-    ffmpeg.stdio[3]?.on('data', (chunk) => audioSender?.push(chunk));
 
     let buffer = Buffer.alloc(0);
     for await (const chunk of ffmpeg.stdout) {
@@ -216,7 +247,7 @@ async function runVideo({
     }
 
     audioSender?.stop();
-    if (audioSender) {
+    if (audioRemoteStarted) {
       udpSend(
         remoteHost,
         remotePort,
@@ -226,6 +257,10 @@ async function runVideo({
     state.process = null;
     if (!state.stop && ffmpeg.exitCode === null) {
       await new Promise((resolve) => ffmpeg.once('close', resolve));
+    }
+    if (!state.stop && loopInFfmpeg) {
+      log.warning(`FFmpeg loop exited with code ${ffmpeg.exitCode}; restarting in 1 second`);
+      await sleep(1000);
     }
     if (!loop) break;
   }
