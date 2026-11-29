@@ -199,6 +199,12 @@ UDP `34988`, receive `ID-State`, send `ID-Control` with `ControlFlags=0x16` for
 InitRequest, send `ID-DateTime` for TimeRequest, wait for the dummy/target page
 flow, and request `ID-VideoState` only after the target page is active.
 
+The UMP message catalog defines `VideoState`, `VideoStart`, `VideoStream`, and
+`VideoStop`, but no `VideoError` message. For an HTTP 4XX source failure, the
+bridge therefore stops retrying and streams a static `VIDEO ERROR` image using
+the normal `VideoStart`/`VideoStream` path; this is a visual error card, not a
+protocol-level error telegram.
+
 ### Audio Parameters
 
 The same capture confirms these stream parameters:

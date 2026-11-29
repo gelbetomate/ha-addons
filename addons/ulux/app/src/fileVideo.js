@@ -3,6 +3,7 @@
 const { spawn } = require('child_process');
 const path = require('path');
 const { CODECS } = require('./audioCodec');
+const { createVideoErrorCard } = require('./ump/videoStream');
 const {
   buildAudioPlayRemoteMessage,
   buildAudioStopMessage,
@@ -25,6 +26,7 @@ function createVideoStreamer({
   audioPort = 35000,
   requestVideoState,
   getVideoState,
+  spawnProcess = spawn,
 }) {
   const active = new Map();
 
@@ -44,6 +46,7 @@ function createVideoStreamer({
         audioPort,
         requestVideoState,
         getVideoState,
+        spawnProcess,
         ...options,
       })
         .catch((err) => {
@@ -82,6 +85,7 @@ async function runVideo({
   actorId,
   requestVideoState,
   getVideoState,
+  spawnProcess = spawn,
   loop = true,
   audio = true,
   realtime = false,
@@ -133,7 +137,7 @@ async function runVideo({
 
   while (!state.stop) {
     const loopInFfmpeg = loop && isFile;
-    const ffmpeg = spawn('ffmpeg', [
+    const ffmpeg = spawnProcess('ffmpeg', [
       '-hide_banner',
       '-loglevel', 'error',
       '-nostdin',
@@ -160,8 +164,12 @@ async function runVideo({
         ? ['ignore', 'pipe', 'pipe', 'pipe']
         : ['ignore', 'pipe', 'pipe'],
     });
+    const ffmpegClosed = new Promise((resolve) => ffmpeg.once('close', resolve));
+    let ffmpegErrorOutput = '';
     ffmpeg.stderr.on('data', (chunk) => {
-      const message = chunk.toString().trim();
+      const output = chunk.toString();
+      ffmpegErrorOutput = (ffmpegErrorOutput + output).slice(-8192);
+      const message = output.trim();
       if (message) log.error(`FFmpeg for ${switchId}: ${message}`);
     });
     state.process = ffmpeg;
@@ -261,8 +269,26 @@ async function runVideo({
       );
     }
     state.process = null;
-    if (!state.stop && ffmpeg.exitCode === null) {
-      await new Promise((resolve) => ffmpeg.once('close', resolve));
+    if (!state.stop) {
+      await ffmpegClosed;
+    }
+    if (!state.stop && isHttpClientError(ffmpegErrorOutput)) {
+      log.warning(`Video source returned HTTP 4XX for ${switchId}; displaying an error card`);
+      await streamManager.streamImageToSwitch(switchId, {
+        source: { buffer: await createVideoErrorCard(width, height) },
+        remoteHost,
+        remotePort,
+        deviceId,
+        frameVersion,
+        actorId,
+        width,
+        height,
+        linesPerPacket: streamConfig.lines_per_packet || 4,
+        interPacketDelayMs: streamConfig.inter_packet_delay_ms ?? 1,
+        waitForAck: false,
+      });
+      videoSessionStarted = false;
+      break;
     }
     if (!state.stop && loop) {
       if (ffmpeg.exitCode === 0) {
@@ -299,8 +325,13 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function isHttpClientError(output) {
+  return /Server returned 4(?:\d{2}|XX)\b/i.test(output);
+}
+
 module.exports = {
   createVideoStreamer,
   createFileVideoStreamer: createVideoStreamer,
   defaultVideoPath,
+  isHttpClientError,
 };

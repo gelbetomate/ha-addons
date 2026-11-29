@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.185
+
+- Display a `VIDEO ERROR` card and stop retrying when the video source returns
+  an HTTP 4XX response.
+
 ## 0.5.184
 
 - Experimental remote-audio framing test: use SequenceID 1 and an empty

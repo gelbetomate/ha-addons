@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "node --test test/audio.test.js"
+    "test": "node --test test/audio.test.js test/video.test.js"
   },
   "dependencies": {
     "jimp": "^0.22.12",

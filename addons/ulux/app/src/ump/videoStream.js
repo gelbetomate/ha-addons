@@ -181,6 +181,30 @@ async function streamImageToSwitch({
   return { cancelled: false, sequenceId: seqId };
 }
 
+async function createVideoErrorCard(width = DEFAULT_WIDTH, height = DEFAULT_HEIGHT) {
+  const image = new Jimp(width, height, 0x101010FF);
+  const titleFont = await Jimp.loadFont(Jimp.FONT_SANS_16_WHITE);
+  const bodyFont = await Jimp.loadFont(Jimp.FONT_SANS_8_WHITE);
+  const headerHeight = Math.min(34, height);
+
+  for (let y = 0; y < headerHeight; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      image.setPixelColor(0xB00020FF, x, y);
+    }
+  }
+
+  image.print(titleFont, 8, 8, 'VIDEO ERROR', width - 16, 20);
+  image.print(
+    bodyFont,
+    8,
+    52,
+    'Quelle lehnt Anfrage ab.\nHTTP 4XX',
+    width - 16,
+    Math.max(1, height - 60),
+  );
+  return image.getBufferAsync(Jimp.MIME_JPEG);
+}
+
 async function resolveImageBuffer(source) {
   if (!source) {
     throw new Error('Missing image source');
@@ -289,6 +313,7 @@ function sleep(ms) {
 
 module.exports = {
   createStreamManager,
+  createVideoErrorCard,
   streamImageToSwitch,
   DEFAULT_WIDTH,
   DEFAULT_HEIGHT,
