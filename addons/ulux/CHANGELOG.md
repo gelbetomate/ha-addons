@@ -1,5 +1,12 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.171
+
+- Raise the default video sampling rate to 4 fps and do not wait for video ACKs
+  during file playback. The bridge still requests ACKs and retains the
+  reference 5 ms packet pacing.
+- Migrate the previous default 2 fps setting to 4 fps.
+
 ## 0.5.170
 
 - Limit transcoded video to 2 output frames per second by default so the bridge

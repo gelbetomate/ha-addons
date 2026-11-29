@@ -51,7 +51,7 @@ const DEFAULTS = {
     lines_per_packet: 4,
     inter_packet_delay_ms: 5,
     inter_frame_delay_ms: 0,
-    max_fps: 2,
+    max_fps: 4,
     video_ack_timeout_ms: 150,
     use_video_state_bounds: true,
   },
@@ -91,6 +91,9 @@ function loadConfig() {
   }
   if (config.stream.inter_frame_delay_ms === 750) {
     config.stream.inter_frame_delay_ms = 0;
+  }
+  if (config.stream.max_fps === 2) {
+    config.stream.max_fps = 4;
   }
 
   // Supervisor provides SUPERVISOR_TOKEN for Supervisor APIs and the
