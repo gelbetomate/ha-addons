@@ -19,7 +19,7 @@
     "lines_per_packet": 4,
     "inter_packet_delay_ms": 1,
     "inter_frame_delay_ms": 0,
-    "max_fps": 9,
+    "max_fps": 10,
     "use_video_state_bounds": true
   },
 

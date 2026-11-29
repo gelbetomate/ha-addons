@@ -1,5 +1,11 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.176
+
+- Raise default full-screen video sampling to 10 fps to further reduce motion
+  judder while retaining the 1 ms packet delay.
+- Automatically migrate the previous full-screen default of 9 fps.
+
 ## 0.5.175
 
 - Raise default full-screen video sampling to 9 fps and reduce packet delay to

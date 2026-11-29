@@ -83,7 +83,7 @@ async function runVideo({
 }) {
   let width = streamConfig.width || DEFAULT_WIDTH;
   let height = streamConfig.height || DEFAULT_HEIGHT;
-  const maxFps = Math.max(1, Number(streamConfig.max_fps) || 9);
+  const maxFps = Math.max(1, Number(streamConfig.max_fps) || 10);
   const input = filePath || source?.path || source?.url || source;
   if (!input || typeof input !== 'string') {
     throw new Error('Video source must be a file path or URL');

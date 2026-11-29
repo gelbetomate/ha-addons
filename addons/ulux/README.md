@@ -489,7 +489,7 @@ the bridge sends UMP `AudioPlayRemote` first and then raw 22.05 kHz mono PCM
 frames (882 bytes every 20 ms) through UDP 35000. Set `"audio": false` to
 disable that.
 
-Video is sampled to `stream.max_fps` (default `9`) before transmission so
+Video is sampled to `stream.max_fps` (default `10`) before transmission so
 frames the display cannot consume are dropped rather than queued and played
 back in slow motion. `stream.inter_frame_delay_ms` defaults to `0`; raising it
 intentionally slows playback further. The default `stream.inter_packet_delay_ms`
