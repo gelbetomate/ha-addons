@@ -476,12 +476,12 @@ function buildAudioPlayRemoteMessage({
   playFlags = 0x0A,
   streamFlags,
   incVolumeTime = 0,
-  sequenceId = 3,
+  sequenceId = 1,
   bytesPerFrame = 882,
   delayBetweenFrames = 20000,
   listenIp = '255.255.255.255',
-  amsNetIp = '255.255.255.255',
-  amsNetId = [1, 1],
+  amsNetIp = '0.0.0.0',
+  amsNetId = [0, 0],
 } = {}) {
   const octets = parseIPv4(listenIp);
   const amsOctets = parseIPv4(amsNetIp);

@@ -10,22 +10,27 @@ test('remote audio keeps the video page visible at audible volume', () => {
 
   assert.equal(message.readUInt8(4), 100);
   assert.equal(message.readUInt16LE(6), 0x0A);
-  assert.equal(message.readUInt16LE(10), 3);
+  assert.equal(message.readUInt16LE(10), 1);
+  assert.equal(message.readUInt16LE(12), 882);
+  assert.equal(message.readUInt32LE(16), 20000);
+  assert.equal(message.readUInt32LE(20), 0xFFFFFFFF);
+  assert.equal(message.readUInt32LE(24), 0);
+  assert.equal(message.readUInt16LE(28), 0);
 });
 
-test('builds a UMP audio datagram with the stream ID and AMSNetID', () => {
+test('builds the experimental UMP audio datagram with the recorded AMSNetID', () => {
   const payload = Buffer.alloc(882, 0x5A);
-  const amsNetId = Buffer.from([192, 168, 1, 20, 1, 1]);
+  const amsNetId = Buffer.from([255, 255, 255, 255, 1, 1]);
 
   const datagram = buildUmpAudioDatagram(payload, {
-    sequenceId: 3,
+    sequenceId: 1,
     amsNetId,
   });
 
   assert.equal(datagram.length, 890);
   assert.deepEqual(
     datagram.subarray(0, 8),
-    Buffer.from([3, 0, 192, 168, 1, 20, 1, 1]),
+    Buffer.from([1, 0, 255, 255, 255, 255, 1, 1]),
   );
   assert.deepEqual(datagram.subarray(8), payload);
 });

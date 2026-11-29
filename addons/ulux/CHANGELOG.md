@@ -1,5 +1,11 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.184
+
+- Experimental remote-audio framing test: use SequenceID 1 and an empty
+  AMSNetID filter to match the supplied play example, while using
+  `255.255.255.255.1.1` in the data header from the microphone example.
+
 ## 0.5.183
 
 - Suppress the audio page during remote playback so it does not switch away

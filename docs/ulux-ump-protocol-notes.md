@@ -204,21 +204,28 @@ flow, and request `ID-VideoState` only after the target page is active.
 The same capture confirms these stream parameters:
 
 - Local playback: sound index `3`, volume `100`, repeats `5`, repeat delay `2500`.
-- Remote playback (`0x99`): volume `100`, stream flags `0x02`, sequence `3`,
+- Remote playback (`0x99`): volume `100`, stream flags `0x02`, sequence `1`,
   `BytesPerFrame=882`, `DelayBetweenFrames=20000`, broadcast IP shown as
-  `255.255.255.255`.
+  `255.255.255.255`, no AMSNetID specified.
 - Recording (`0x9A`): record flags `0`, microphone ID `1`, sequence `3`,
   `BytesPerFrame=882`, `DelayBetweenFrames=20000`, target IP shown as
   `255.255.255.255` and an AMSnetID field.
+- Additional microphone example: SequenceID `1`, AMSNetID
+  `255.255.255.255.1.1`.
 
 The UMP description constrains the audio stream: the `AudioPlayRemote`
 SequenceID must match the one sent with the stream, `BytesPerFrame` is 882
-audio-data bytes, and `DelayBetweenFrames` is 20,000 microseconds. The
-`AudioRecord` description also says the AMSNetID is used in the audio-packet
-header. The bridge therefore sends 882 PCM bytes with an 8-byte identity
-header: a little-endian 16-bit SequenceID followed by the six-byte AMSNetID.
-The current UMP extract does not specify the exact header field order or byte
-order, so that part remains an assumption.
+audio-data bytes, and `DelayBetweenFrames` is 20,000 microseconds. The supplied
+protocol-tool screenshots show SequenceID 1 in both the `AudioPlayRemote` and
+`AudioRecord` control messages. The play example leaves its AMSNetID filter
+empty, while the record example uses `255.255.255.255.1.1`; UMP says the
+record-side AMSNetID is used in the audio-packet header. Experimental add-on
+0.5.184 therefore uses SequenceID 1, leaves the play filter empty, and places
+`255.255.255.255.1.1` in the assumed 8-byte data header before 882 PCM bytes.
+Applying the record-side AMSNetID to the opposite playback direction is an
+experiment, not a UMP guarantee. The exact data-header field order and byte
+order remain unconfirmed. Neither screenshot shows an actual UDP 35000
+audio-data packet.
 
 `AudioPlayRemote` defaults to volume 100, with the Alarm flag clear; the UMP
 spec allows volume changes during playback through `AudioVolume` or the
@@ -235,6 +242,12 @@ Hardware test on add-on 0.5.182: FFmpeg produced audio and the bridge sent 1,177
 remaining issue is specific to `AudioPlayRemote` framing or stream handling.
 Do not treat remote audio as working until a UMP packet definition or a
 known-good remote-audio capture confirms the datagram format.
+
+Hardware test on add-on 0.5.183: the video displayed but there was still no
+sound. The log shows 97 outgoing 890-byte audio datagrams to UDP 35000 and 888
+video datagrams to UDP 34988, with no send error. Both outputs pause for about
+five seconds in the captured interval, so the log does not establish continuous
+audio reception by the switch.
 
 Reference check: XAMControl's `XAMUmpAudioPlayRemote` builds the UMP `0x99`
 control message with the same field order and stream parameters, but its

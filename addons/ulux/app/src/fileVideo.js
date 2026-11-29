@@ -13,7 +13,7 @@ const {
 
 const DEFAULT_WIDTH = 176;
 const DEFAULT_HEIGHT = 184;
-const AUDIO_SEQUENCE_ID = 3;
+const AUDIO_SEQUENCE_ID = 1;
 const AUDIO_AMS_NET_ID = Buffer.from([255, 255, 255, 255, 1, 1]);
 
 function createVideoStreamer({
