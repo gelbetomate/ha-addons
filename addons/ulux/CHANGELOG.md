@@ -1,5 +1,11 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.173
+
+- Raise the default video sampling rate to 6 fps to reduce motion judder while
+  retaining the tested 3 ms full-screen packet spacing.
+- Migrate the previous default 4 fps setting to 6 fps.
+
 ## 0.5.172
 
 - Reduce the full-screen video inter-packet delay from 5 ms to 3 ms to improve
