@@ -492,7 +492,9 @@ disable that.
 Video is sampled to `stream.max_fps` (default `4`) before transmission so
 frames the display cannot consume are dropped rather than queued and played
 back in slow motion. `stream.inter_frame_delay_ms` defaults to `0`; raising it
-intentionally slows playback further.
+intentionally slows playback further. The default `stream.inter_packet_delay_ms`
+is `3` ms to fit the 46 line-packets per full-screen frame into the video-frame
+interval.
 
 ---
 

@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.172
+
+- Reduce the full-screen video inter-packet delay from 5 ms to 3 ms to improve
+  playback throughput; migrate the previous full-screen default accordingly.
+
 ## 0.5.171
 
 - Raise the default video sampling rate to 4 fps and do not wait for video ACKs

@@ -480,7 +480,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
             height: body.height || streamCfg.height || 184,
             actorId: body.actor_id ?? streamCfg.actor_id ?? 1,
             linesPerPacket: streamCfg.lines_per_packet || 4,
-            interPacketDelayMs: streamCfg.inter_packet_delay_ms ?? 5,
+            interPacketDelayMs: streamCfg.inter_packet_delay_ms ?? 3,
             videoAckTimeoutMs: streamCfg.video_ack_timeout_ms ?? 150,
             waitForAck: false,
           });

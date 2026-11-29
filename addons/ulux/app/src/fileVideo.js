@@ -199,7 +199,7 @@ async function runVideo({
           udpSend,
           log,
           linesPerPacket: streamConfig.lines_per_packet || 4,
-          interPacketDelayMs: streamConfig.inter_packet_delay_ms ?? 5,
+          interPacketDelayMs: streamConfig.inter_packet_delay_ms ?? 3,
           waitForAck: false,
           skipSessionReset: videoSessionStarted,
         });
