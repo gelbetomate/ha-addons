@@ -4,7 +4,8 @@
   "description": "u::Lux UMP bridge add-on for Home Assistant",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test test/audio.test.js"
   },
   "dependencies": {
     "jimp": "^0.22.12",

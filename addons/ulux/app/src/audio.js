@@ -12,11 +12,10 @@ const {
 const DEFAULT_AUDIO_PORT = 35000;
 
 /**
- * Create the raw u::lux audio transport.
+ * Create the u::lux audio UDP transport.
  *
- * The audio socket is deliberately separate from the UMP control socket. The
- * payload is kept opaque until the device-specific PCM/G.711 framing has been
- * confirmed; callers receive and send complete UDP datagrams.
+ * The audio socket is separate from the UMP control socket. Senders can use
+ * the bridge's generic frame header or the UMP stream identity header.
  *
  * @param {object} opts
  * @param {string} opts.host - Bind address
@@ -26,7 +25,7 @@ const DEFAULT_AUDIO_PORT = 35000;
  * @param {Function} [opts.onFrame] - Normalized PCM frame callback
  * @param {number} [opts.jitterDepth=3] - Frames buffered before release
  * @param {object} opts.log - Logger
- * @returns {{ start: Function, stop: Function, send: Function }}
+ * @returns {{ start: Function, stop: Function, send: Function, createSender: Function }}
  */
 function createAudioTransport({
   host = '0.0.0.0',
@@ -130,16 +129,41 @@ function createAudioTransport({
     },
     send,
     subscribe,
-    createSender({ remoteHost, remotePort = port, codec = CODECS.PCM_16K, includeHeader = true }) {
-      return createPcmSender({ send, remoteHost, remotePort, codec, includeHeader, log });
+    createSender({
+      remoteHost,
+      remotePort = port,
+      codec = CODECS.PCM_16K,
+      includeHeader = true,
+      umpHeader,
+    }) {
+      return createPcmSender({
+        send,
+        remoteHost,
+        remotePort,
+        codec,
+        includeHeader,
+        umpHeader,
+        log,
+      });
     },
   };
 }
 
-function createPcmSender({ send, remoteHost, remotePort, codec, includeHeader = true, log }) {
+function createPcmSender({
+  send,
+  remoteHost,
+  remotePort,
+  codec,
+  includeHeader = true,
+  umpHeader,
+  log,
+}) {
   const info = codecInfo(codec);
   if (!info || codec === CODECS.G711_ALAW) {
     throw new Error('Outbound sender currently supports PCM 16-bit codecs only');
+  }
+  if (umpHeader && includeHeader) {
+    throw new Error('UMP audio framing cannot be combined with the generic audio header');
   }
 
   let sequence = 0;
@@ -151,14 +175,19 @@ function createPcmSender({ send, remoteHost, remotePort, codec, includeHeader = 
     if (pending.length < info.payloadBytes) return;
     const payload = pending.subarray(0, info.payloadBytes);
     pending = pending.subarray(info.payloadBytes);
-    const packet = includeHeader ? Buffer.alloc(4 + payload.length) : Buffer.from(payload);
-    if (includeHeader) {
+    let packet;
+    if (umpHeader) {
+      packet = buildUmpAudioDatagram(payload, umpHeader);
+    } else if (includeHeader) {
+      packet = Buffer.alloc(4 + payload.length);
       packet.writeUInt16BE(sequence, 0);
       packet.writeUInt8(codec, 2);
       packet.writeUInt8(0, 3);
       payload.copy(packet, 4);
+      sequence = (sequence + 1) & 0xFFFF;
+    } else {
+      packet = Buffer.from(payload);
     }
-    sequence = (sequence + 1) & 0xFFFF;
     send(remoteHost, packet, remotePort, () => {
       if (firstPacketSent) return;
       firstPacketSent = true;
@@ -183,6 +212,24 @@ function createPcmSender({ send, remoteHost, remotePort, codec, includeHeader = 
   };
 }
 
+function buildUmpAudioDatagram(payload, { sequenceId, amsNetId } = {}) {
+  if (!Buffer.isBuffer(payload)) {
+    throw new TypeError('UMP audio payload must be a Buffer');
+  }
+  if (!Number.isInteger(sequenceId) || sequenceId < 0 || sequenceId > 0xFFFF) {
+    throw new RangeError('UMP audio sequence ID must be a 16-bit unsigned integer');
+  }
+  if (!Buffer.isBuffer(amsNetId) || amsNetId.length !== 6) {
+    throw new TypeError('UMP audio AMSNetID must be a 6-byte Buffer');
+  }
+
+  const packet = Buffer.alloc(8 + payload.length);
+  packet.writeUInt16LE(sequenceId, 0);
+  amsNetId.copy(packet, 2);
+  payload.copy(packet, 8);
+  return packet;
+}
+
 function resolveSwitch(switches, senderIp) {
   return switches.find((sw) => sw.ip === senderIp) || {
     name: 'unknown',
@@ -192,4 +239,8 @@ function resolveSwitch(switches, senderIp) {
   };
 }
 
-module.exports = { createAudioTransport, DEFAULT_AUDIO_PORT };
+module.exports = {
+  createAudioTransport,
+  DEFAULT_AUDIO_PORT,
+  buildUmpAudioDatagram,
+};

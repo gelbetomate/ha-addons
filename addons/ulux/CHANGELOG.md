@@ -1,5 +1,15 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.182
+
+- Add the UMP audio stream ID and AMSNetID to outbound PCM datagrams; retain
+  the required 882-byte payload and 20 ms frame pacing.
+
+## 0.5.181
+
+- Avoid FFmpeg's internal loop for remote HTTP video sources; restart a fresh
+  process at end-of-file instead of seeking a non-seekable response.
+
 ## 0.5.180
 
 - Replace the Devices-tab page-number prompt with clickable previous/next

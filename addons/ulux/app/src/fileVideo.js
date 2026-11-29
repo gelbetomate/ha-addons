@@ -13,6 +13,8 @@ const {
 
 const DEFAULT_WIDTH = 176;
 const DEFAULT_HEIGHT = 184;
+const AUDIO_SEQUENCE_ID = 3;
+const AUDIO_AMS_NET_ID = Buffer.from([255, 255, 255, 255, 1, 1]);
 
 function createVideoStreamer({
   streamManager,
@@ -88,6 +90,7 @@ async function runVideo({
   let height = streamConfig.height || DEFAULT_HEIGHT;
   const maxFps = Math.max(1, Number(streamConfig.max_fps) || 10);
   const input = filePath || source?.path || source?.url || source;
+  const isFile = !/^[a-z][a-z\d+\-.]*:\/\//i.test(input || '');
   if (!input || typeof input !== 'string') {
     throw new Error('Video source must be a file path or URL');
   }
@@ -129,8 +132,7 @@ async function runVideo({
   let videoSessionStarted = false;
 
   while (!state.stop) {
-    const isFile = !/^[a-z][a-z\d+\-.]*:\/\//i.test(input);
-    const loopInFfmpeg = loop && (isFile || realtime);
+    const loopInFfmpeg = loop && isFile;
     const ffmpeg = spawn('ffmpeg', [
       '-hide_banner',
       '-loglevel', 'error',
@@ -169,6 +171,10 @@ async function runVideo({
         remotePort: audioPort,
         codec: CODECS.PCM_22K,
         includeHeader: false,
+        umpHeader: {
+          sequenceId: AUDIO_SEQUENCE_ID,
+          amsNetId: AUDIO_AMS_NET_ID,
+        },
       })
       : null;
     const audioPipe = audioSender ? ffmpeg.stdio[3] : null;
@@ -181,7 +187,7 @@ async function runVideo({
         deviceId,
         frameVersion,
         buildAudioPlayRemoteMessage({
-          sequenceId: 3,
+          sequenceId: AUDIO_SEQUENCE_ID,
           bytesPerFrame: 882,
           delayBetweenFrames: 20000,
         }),
@@ -258,8 +264,12 @@ async function runVideo({
     if (!state.stop && ffmpeg.exitCode === null) {
       await new Promise((resolve) => ffmpeg.once('close', resolve));
     }
-    if (!state.stop && loopInFfmpeg) {
-      log.warning(`FFmpeg loop exited with code ${ffmpeg.exitCode}; restarting in 1 second`);
+    if (!state.stop && loop) {
+      if (ffmpeg.exitCode === 0) {
+        log.info(`Video source ended for ${switchId}; restarting in 1 second`);
+      } else {
+        log.warning(`FFmpeg exited with code ${ffmpeg.exitCode}; restarting in 1 second`);
+      }
       await sleep(1000);
     }
     if (!loop) break;

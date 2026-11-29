@@ -211,6 +211,14 @@ The same capture confirms these stream parameters:
   `BytesPerFrame=882`, `DelayBetweenFrames=20000`, target IP shown as
   `255.255.255.255` and an AMSnetID field.
 
+The file-video sender now prefixes each 882-byte PCM payload with an 8-byte
+stream identity header: a little-endian 16-bit `AudioPlayRemote` sequence ID
+followed by the six-byte AMSNetID. The sequence ID remains fixed for the
+stream, matching the UMP control message; packets remain paced at 20 ms. This
+replaces the previous raw 882-byte datagrams, which carried no stream ID.
+Confirm playback on the switch because the packet order is implemented from
+the UMP fields and still needs hardware verification.
+
 ### Initialization details from independent implementations
 
 Three independent implementations provide additional interaction details. They
