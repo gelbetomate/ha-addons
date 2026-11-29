@@ -464,7 +464,8 @@ Response: `204 No Content` on success, or `404 Not Found`.
 ## Standalone video streaming
 
 The bridge can stream video without Home Assistant. The Devices tab contains a
-**Centaur MPG** button for the bundled test video. The generic HTTP endpoint
+**Centaur MPG** button for the bundled test video and a **Big Buck Bunny +
+Audio** button for the Wikimedia Commons test clip. The generic HTTP endpoint
 accepts a local file path or a network URL and converts it with FFmpeg:
 
 ```bash
@@ -484,10 +485,18 @@ mosquitto_pub -t ulux/00:11:22:33:44:55/cmd/display/video -m '{
 ```
 
 `source` may be a bridge-local file path or an FFmpeg-supported network URL.
-HA is not involved in either path. If the source contains an audio track and
+HA is not involved in either path. Set `"realtime": true` for a finite remote
+file to make FFmpeg pace input according to its timestamps; live network
+streams should leave this unset. If the source contains an audio track and
 the audio transport is available, the bridge sends UMP `AudioPlayRemote` first
 and then raw 22.05 kHz mono PCM frames (882 bytes every 20 ms) through UDP
 35000. Set `"audio": false` to disable that.
+
+The **Big Buck Bunny + Audio** button streams the [Wikimedia Commons source
+file](https://commons.wikimedia.org/wiki/File:Big_buck_bunny_720p_5mb.webm)
+directly; it is not bundled with the add-on. The file is licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The Commons
+file page lists Sahilgrewalhere as its uploader.
 
 Video is sampled to `stream.max_fps` (default `10`) before transmission so
 frames the display cannot consume are dropped rather than queued and played

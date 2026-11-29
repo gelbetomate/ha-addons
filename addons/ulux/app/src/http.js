@@ -73,6 +73,10 @@ const {
  *     Response 404: { "error": "Unknown switch_id: <id>" }
  *     Response 500: { "error": "<message>" }
  *
+ *   POST /api/display/video/:switchId
+ *     Body (JSON): { "source": "<file path or URL>", "loop": true,
+ *                    "audio": true, "realtime": true }
+ *
  *   POST /api/display/reference-test/:switchId
  *     Sends one XAMControlUlux-compatible test frame. Defaults to 86x90,
  *     five lines per packet and 5 ms between packets.
@@ -435,6 +439,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
       fileVideoStreamer.start(switchId, {
         source,
         loop: body.loop !== false,
+        realtime: body.realtime === true,
         remoteHost: sw.ip,
         remotePort: sw.port || config.listen_port || 34988,
         deviceId: sw.ump_device_id || 0x5d,

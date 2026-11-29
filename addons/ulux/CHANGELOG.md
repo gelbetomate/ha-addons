@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.177
+
+- Add a Devices-tab button to stream the Wikimedia Commons Big Buck Bunny clip
+  with audio enabled and real-time pacing for the remote file.
+
 ## 0.5.176
 
 - Raise default full-screen video sampling to 10 fps to further reduce motion

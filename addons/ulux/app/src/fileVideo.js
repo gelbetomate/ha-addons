@@ -80,6 +80,7 @@ async function runVideo({
   getVideoState,
   loop = true,
   audio = true,
+  realtime = false,
 }) {
   let width = streamConfig.width || DEFAULT_WIDTH;
   let height = streamConfig.height || DEFAULT_HEIGHT;
@@ -131,7 +132,7 @@ async function runVideo({
       '-hide_banner',
       '-loglevel', 'error',
       '-nostdin',
-      ...(isFile ? ['-re'] : []),
+      ...(isFile || realtime ? ['-re'] : []),
       ...(isFile && loop ? ['-stream_loop', '-1'] : []),
       '-i', input,
       '-map', '0:v:0',
