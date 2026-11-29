@@ -133,6 +133,7 @@ async function streamImageToSwitch({
     `(sequenceId=${seqId}, ${width}x${height}, chunkLines=${linesPerPacket})`
   );
 
+  let waitForAckForFrame = waitForAck;
   for (let startLine = 0; startLine < height; startLine += linesPerPacket) {
     if (shouldStop()) {
       log.info(`Image stream cancelled for ${remoteHost}:${remotePort} (sequenceId=${seqId})`);
@@ -153,7 +154,7 @@ async function streamImageToSwitch({
       frameVersion,
     });
 
-    const ackPromise = waitForAck && typeof waitForVideoAck === 'function'
+    const ackPromise = waitForAckForFrame && typeof waitForVideoAck === 'function'
       ? waitForVideoAck(remoteHost, videoAckTimeoutMs)
       : null;
     udpSend(remoteHost, remotePort, streamTelegram);
@@ -163,7 +164,10 @@ async function streamImageToSwitch({
         await ackPromise;
         log.debug(`Video ACK received from ${remoteHost} after line ${startLine}`);
       } catch (err) {
-        log.warning(`${err.message}; continuing video stream`);
+        log.warning(
+          `${err.message}; continuing this frame without further ACK waits`
+        );
+        waitForAckForFrame = false;
       }
     }
 

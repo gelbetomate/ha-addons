@@ -1,5 +1,11 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.169
+
+- On a video ACK timeout, stop waiting for further ACKs for the current frame.
+  This avoids adding the full timeout once per line packet when a switch
+  processes video but does not acknowledge the stream.
+
 ## 0.5.168
 
 - Add a one-shot `/api/display/reference-test/:switchId` endpoint using the
