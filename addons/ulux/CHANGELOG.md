@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.180
+
+- Replace the Devices-tab page-number prompt with clickable previous/next
+  controls.
+
 ## 0.5.179
 
 - Keep finite remote video loops inside FFmpeg to avoid repeatedly restarting

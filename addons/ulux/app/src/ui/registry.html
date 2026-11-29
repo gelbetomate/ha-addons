@@ -217,6 +217,28 @@
       color: var(--ha-text-primary);
     }
 
+    .page-navigation {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-navigation button {
+      width: 32px;
+      padding: 4px;
+      flex: none;
+    }
+
+    .page-navigation button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    .page-navigation .page-value {
+      min-width: 48px;
+      text-align: center;
+    }
+
     .diagnostic-details {
       margin-top: 8px;
       border-top: 1px solid var(--ha-border-soft);
@@ -1029,7 +1051,15 @@
         empty.style.display = 'none';
         list.innerHTML = data.devices.map((dev) => {
           const currentPage = dev.current_page ?? dev.ump_page_index;
-          const pageCount = dev.page_count ?? dev.ump_page_count;
+          const pageIndex = currentPage !== null && currentPage !== undefined &&
+            Number.isInteger(Number(currentPage))
+            ? Number(currentPage)
+            : null;
+          const rawPageCount = dev.page_count ?? dev.ump_page_count;
+          const pageCount = Number.isInteger(Number(rawPageCount)) && Number(rawPageCount) > 0
+            ? Number(rawPageCount)
+            : null;
+          const maxPageIndex = pageCount ? Math.min(pageCount - 1, 31) : 31;
           const isDisplayActive = Boolean(dev.state_flags && dev.state_flags.display_active);
           const displayName = dev.serial_number ? `u::lux ${dev.serial_number}` : dev.name;
 
@@ -1056,7 +1086,12 @@
             ${dev.ump_message_ids?.length ? `<div class="device-info"><strong>UMP messages:</strong> ${dev.ump_message_ids.map((id) => `0x${Number(id).toString(16).padStart(2, '0')}`).join(', ')}</div>` : ''}
             ${dev.ump_state_flags !== null && dev.ump_state_flags !== undefined ? `<div class="device-info"><strong>State flags:</strong> 0x${Number(dev.ump_state_flags).toString(16).padStart(8, '0')}</div>` : ''}
             ${dev.ump_control_flags !== null && dev.ump_control_flags !== undefined ? `<div class="device-info"><strong>Control flags:</strong> 0x${Number(dev.ump_control_flags).toString(16).padStart(8, '0')}</div>` : ''}
-            ${currentPage !== null && currentPage !== undefined ? `<div class="device-info"><strong>Page:</strong> ${currentPage}${pageCount ? ` / ${pageCount}` : ''}</div>` : ''}
+            <div class="device-info page-navigation" data-switch-id="${dev.switch_id}" data-page-index="${pageIndex ?? ''}" data-page-count="${pageCount ?? ''}">
+              <strong>Page:</strong>
+              <button class="btn-secondary" type="button" aria-label="Next page" title="Next page" onclick="quickChangePage(this, 1)" ${pageIndex !== null && pageIndex >= maxPageIndex ? 'disabled' : ''}>▲</button>
+              <span class="page-value">${pageIndex === null ? '?' : pageIndex + 1}${pageCount ? ` / ${pageCount}` : ''}</span>
+              <button class="btn-secondary" type="button" aria-label="Previous page" title="Previous page" onclick="quickChangePage(this, -1)" ${pageIndex === null || pageIndex <= 0 ? 'disabled' : ''}>▼</button>
+            </div>
             ${dev.keys ? `<div class="device-info"><strong>Keys:</strong> ${dev.keys.keys_down?.length ? `down ${dev.keys.keys_down.join(', ')}` : 'none'} <span class="timestamp">state 0x${Number(dev.keys.key_state_raw || 0).toString(16).padStart(2, '0')}</span></div>` : ''}
             ${dev.leds?.length ? `<div class="device-info"><strong>LEDs:</strong> ${dev.leds.map((led, index) => `${index + 1}:c${led.color}/b${led.blink_mode}${led.active ? '' : ' off'}`).join(' · ')}</div>` : ''}
             ${dev.ir ? `<div class="device-info"><strong>IR:</strong> ${escapeHtml(dev.ir.raw_hex || 'response')}</div>` : ''}
@@ -1076,7 +1111,6 @@
               : `<div class="registry-only-badge">Bridge registry only</div>`}
             ${dev.last_seen ? `<div class="timestamp">Last seen: ${new Date(dev.last_seen).toLocaleString()}</div>` : ''}
             <div class="device-actions">
-              <button class="btn-secondary btn-small" onclick="quickSetPage('${dev.switch_id}')">Set Page</button>
               <button class="btn-secondary btn-small" onclick="quickToggleDisplay('${dev.switch_id}', ${isDisplayActive})">${isDisplayActive ? 'Standby' : 'Wake'}</button>
               <button class="btn-secondary btn-small" onclick="quickPlayChime('${dev.switch_id}')">Chime</button>
               <button class="btn-secondary btn-small" onclick="quickPlayVideo('${dev.switch_id}')">Centaur MPG</button>
@@ -1095,24 +1129,45 @@
       }
     }
 
-    async function quickSetPage(switchId) {
-      const pageStr = prompt('Enter page index (0-based):', '0');
-      if (pageStr === null) return;
-      const pageIndex = parseInt(pageStr, 10);
-      if (isNaN(pageIndex) || pageIndex < 0) {
-        showAlert('Invalid page index (must be >= 0)', 'error');
-        return;
-      }
+    async function quickChangePage(button, direction) {
+      const control = button.closest('.page-navigation');
+      const switchId = control.dataset.switchId;
+      const previousPageIndex = control.dataset.pageIndex;
+      const currentPage = previousPageIndex === '' ? null : Number(previousPageIndex);
+      const pageCount = Number(control.dataset.pageCount) || null;
+      const maxPageIndex = pageCount ? Math.min(pageCount - 1, 31) : 31;
+      const pageIndex = currentPage === null
+        ? 0
+        : Math.max(0, Math.min(maxPageIndex, currentPage + direction));
+      if (currentPage === pageIndex) return;
+
+      control.dataset.pageIndex = String(pageIndex);
+      updatePageNavigation(control, pageIndex);
       try {
         await fetchJson(`${API_BASE}/switch/${encodeURIComponent(switchId)}/page`, {
           method: 'POST',
           body: JSON.stringify({ page: pageIndex }),
         });
-        showAlert(`Page ${pageIndex} command sent to ${switchId}`, 'success');
-        setTimeout(loadDevices, 800);
+        showAlert(`Page ${pageIndex + 1} command sent to ${switchId}`, 'success');
+        setTimeout(() => {
+          if (control.isConnected && Number(control.dataset.pageIndex) === pageIndex) {
+            loadDevices();
+          }
+        }, 800);
       } catch (err) {
-        // error already handled in fetchJson
+        control.dataset.pageIndex = previousPageIndex;
+        updatePageNavigation(control, currentPage);
       }
+    }
+
+    function updatePageNavigation(control, pageIndex) {
+      const pageCount = Number(control.dataset.pageCount) || null;
+      const maxPageIndex = pageCount ? Math.min(pageCount - 1, 31) : 31;
+      const [nextButton, previousButton] = control.querySelectorAll('button');
+      control.querySelector('.page-value').textContent =
+        `${pageIndex === null ? '?' : pageIndex + 1}${pageCount ? ` / ${pageCount}` : ''}`;
+      nextButton.disabled = pageIndex !== null && pageIndex >= maxPageIndex;
+      previousButton.disabled = pageIndex === null || pageIndex <= 0;
     }
 
     async function quickToggleDisplay(switchId, currentlyActive) {

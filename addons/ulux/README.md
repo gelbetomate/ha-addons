@@ -372,6 +372,8 @@ Visit **http://homeassistant.local:8099** (or your bridge IP) to access the devi
 ### Devices Tab
 
 - **Device list**: Shows all registered devices with status, IP, port
+- **Page navigation**: Use the up/down arrows to change pages without entering
+  an index
 - **Status badges**: Green (online), red (offline), gray (unknown)
 - **Add Device**: Register a device manually by MAC and IP
 - **Edit**: Modify device name, IP, or port
