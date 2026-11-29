@@ -468,11 +468,12 @@ function buildAudioPlayLocalMessage({
  *
  * The tested V2.32 stream uses 882-byte PCM frames at 20 ms intervals.
  * The field layout follows XAMUmpAudioPlayRemote exactly.
+ * Default flags ignore AMSNetID and suppress the audio page during video playback.
  */
 function buildAudioPlayRemoteMessage({
   volume = 100,
   equalizer = 0,
-  playFlags = 0x02,
+  playFlags = 0x0A,
   streamFlags,
   incVolumeTime = 0,
   sequenceId = 3,

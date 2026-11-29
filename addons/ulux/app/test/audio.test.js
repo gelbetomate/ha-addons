@@ -3,6 +3,15 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { buildUmpAudioDatagram } = require('../src/audio');
+const { buildAudioPlayRemoteMessage } = require('../src/ump/builder');
+
+test('remote audio keeps the video page visible at audible volume', () => {
+  const message = buildAudioPlayRemoteMessage();
+
+  assert.equal(message.readUInt8(4), 100);
+  assert.equal(message.readUInt16LE(6), 0x0A);
+  assert.equal(message.readUInt16LE(10), 3);
+});
 
 test('builds a UMP audio datagram with the stream ID and AMSNetID', () => {
   const payload = Buffer.alloc(882, 0x5A);
