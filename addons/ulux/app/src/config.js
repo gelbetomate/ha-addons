@@ -49,9 +49,9 @@ const DEFAULTS = {
     height: 184,
     actor_id: 1,
     lines_per_packet: 4,
-    inter_packet_delay_ms: 2,
+    inter_packet_delay_ms: 1,
     inter_frame_delay_ms: 0,
-    max_fps: 8,
+    max_fps: 9,
     video_ack_timeout_ms: 150,
     use_video_state_bounds: true,
   },
@@ -101,6 +101,9 @@ function loadConfig() {
   if (config.stream.max_fps === 6) {
     config.stream.max_fps = 8;
   }
+  if (config.stream.max_fps === 8) {
+    config.stream.max_fps = 9;
+  }
   if (
     config.stream.width === 176 &&
     config.stream.height === 184 &&
@@ -114,6 +117,13 @@ function loadConfig() {
     config.stream.inter_packet_delay_ms === 3
   ) {
     config.stream.inter_packet_delay_ms = 2;
+  }
+  if (
+    config.stream.width === 176 &&
+    config.stream.height === 184 &&
+    config.stream.inter_packet_delay_ms === 2
+  ) {
+    config.stream.inter_packet_delay_ms = 1;
   }
 
   // Supervisor provides SUPERVISOR_TOKEN for Supervisor APIs and the
