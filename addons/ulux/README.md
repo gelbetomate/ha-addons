@@ -484,10 +484,10 @@ mosquitto_pub -t ulux/00:11:22:33:44:55/cmd/display/video -m '{
 ```
 
 `source` may be a bridge-local file path or an FFmpeg-supported network URL.
-HA is not involved in either path. If the source contains an audio track, it
-the bridge sends UMP `AudioPlayRemote` first and then raw 22.05 kHz mono PCM
-frames (882 bytes every 20 ms) through UDP 35000. Set `"audio": false` to
-disable that.
+HA is not involved in either path. If the source contains an audio track and
+the audio transport is available, the bridge sends UMP `AudioPlayRemote` first
+and then raw 22.05 kHz mono PCM frames (882 bytes every 20 ms) through UDP
+35000. Set `"audio": false` to disable that.
 
 Video is sampled to `stream.max_fps` (default `10`) before transmission so
 frames the display cannot consume are dropped rather than queued and played
@@ -495,6 +495,22 @@ back in slow motion. `stream.inter_frame_delay_ms` defaults to `0`; raising it
 intentionally slows playback further. The default `stream.inter_packet_delay_ms`
 is `1` ms to fit the 46 line-packets per full-screen frame into the video-frame
 interval.
+
+### Current device-test status
+
+The current full-screen defaults are 176x184 pixels, four image lines per UMP
+packet, 10 fps and a 1 ms packet delay. File playback keeps one UMP video
+session and sequence ID open across frames, requests packet acknowledgements
+but does not wait for them, and sends all 184 lines in 46 packets per frame.
+
+The last timed device report was about 14 seconds for a 13-second source. The
+first playback showed strongly shifted lines; the following loop had
+noticeably less judder. Current playback is considered satisfactory overall.
+The timed report was made with the preceding 9 fps setting; the current 10 fps
+default has not been separately timed in the log.
+
+The audio conversion and transmission path is implemented, but playback of
+video audio on the u::lux has not yet been verified on-device.
 
 ---
 
