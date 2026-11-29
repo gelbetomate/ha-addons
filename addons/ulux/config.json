@@ -1,6 +1,6 @@
 {
   "name": "u::Lux UMP Bridge",
-  "version": "0.5.169",
+  "version": "0.5.170",
   "slug": "ulux",
   "description": "UDP bridge for u::Lux Switch IP devices. Receives UMP packets and publishes events to Home Assistant and/or MQTT.",
   "url": "https://github.com/gelbetomate/ha-addons/tree/main/addons/ulux",
@@ -55,7 +55,8 @@
       "actor_id": 1,
       "lines_per_packet": 4,
       "inter_packet_delay_ms": 5,
-      "inter_frame_delay_ms": 750,
+      "inter_frame_delay_ms": 0,
+      "max_fps": 2,
       "video_ack_timeout_ms": 150,
       "use_video_state_bounds": true
     },
@@ -114,6 +115,7 @@
       "lines_per_packet": "int?",
       "inter_packet_delay_ms": "int?",
       "inter_frame_delay_ms": "int?",
+      "max_fps": "int?",
       "video_ack_timeout_ms": "int?",
       "use_video_state_bounds": "bool?"
     },

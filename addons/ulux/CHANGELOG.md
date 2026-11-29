@@ -1,5 +1,13 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.170
+
+- Limit transcoded video to 2 output frames per second by default so the bridge
+  drops excess source frames instead of accumulating them and playing in slow
+  motion.
+- Remove the default 750 ms delay between frames and migrate that previous
+  default to 0.
+
 ## 0.5.169
 
 - On a video ACK timeout, stop waiting for further ACKs for the current frame.

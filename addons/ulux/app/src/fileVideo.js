@@ -83,6 +83,7 @@ async function runVideo({
 }) {
   let width = streamConfig.width || DEFAULT_WIDTH;
   let height = streamConfig.height || DEFAULT_HEIGHT;
+  const maxFps = Math.max(1, Number(streamConfig.max_fps) || 2);
   const input = filePath || source?.path || source?.url || source;
   if (!input || typeof input !== 'string') {
     throw new Error('Video source must be a file path or URL');
@@ -134,7 +135,7 @@ async function runVideo({
       ...(isFile && loop ? ['-stream_loop', '-1'] : []),
       '-i', input,
       '-map', '0:v:0',
-      '-vf', `scale=${width}:${height}`,
+      '-vf', `fps=${maxFps},scale=${width}:${height}`,
       '-f', 'image2pipe',
       '-vcodec', 'mjpeg',
       '-q:v', '5',
@@ -203,7 +204,7 @@ async function runVideo({
           skipSessionReset: videoSessionStarted,
         });
         videoSessionStarted = true;
-        const frameDelayMs = Number(streamConfig.inter_frame_delay_ms ?? 750);
+        const frameDelayMs = Number(streamConfig.inter_frame_delay_ms ?? 0);
         if (!state.stop && frameDelayMs > 0) {
           await new Promise((resolve) => setTimeout(resolve, frameDelayMs));
         }
