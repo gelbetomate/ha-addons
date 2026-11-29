@@ -17,9 +17,9 @@
     "height": 184,
     "actor_id": 1,
     "lines_per_packet": 4,
-    "inter_packet_delay_ms": 3,
+    "inter_packet_delay_ms": 2,
     "inter_frame_delay_ms": 0,
-    "max_fps": 6,
+    "max_fps": 8,
     "use_video_state_bounds": true
   },
 

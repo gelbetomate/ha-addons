@@ -83,7 +83,7 @@ async function runVideo({
 }) {
   let width = streamConfig.width || DEFAULT_WIDTH;
   let height = streamConfig.height || DEFAULT_HEIGHT;
-  const maxFps = Math.max(1, Number(streamConfig.max_fps) || 6);
+  const maxFps = Math.max(1, Number(streamConfig.max_fps) || 8);
   const input = filePath || source?.path || source?.url || source;
   if (!input || typeof input !== 'string') {
     throw new Error('Video source must be a file path or URL');
@@ -199,7 +199,7 @@ async function runVideo({
           udpSend,
           log,
           linesPerPacket: streamConfig.lines_per_packet || 4,
-          interPacketDelayMs: streamConfig.inter_packet_delay_ms ?? 3,
+          interPacketDelayMs: streamConfig.inter_packet_delay_ms ?? 2,
           waitForAck: false,
           skipSessionReset: videoSessionStarted,
         });
