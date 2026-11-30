@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.187
+
+- Keep the initial `VideoStart` handshake when starting a file-video stream.
+- Suppress FFmpeg broken-pipe errors caused by intentional stream stops.
+
 ## 0.5.186
 
 - Stop active video and audio output, including any in-flight frame packets,

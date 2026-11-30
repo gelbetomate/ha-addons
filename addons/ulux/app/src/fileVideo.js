@@ -196,7 +196,11 @@ async function runVideo({
       const output = chunk.toString();
       ffmpegErrorOutput = (ffmpegErrorOutput + output).slice(-8192);
       const message = output.trim();
-      if (message) log.error(`FFmpeg for ${switchId}: ${message}`);
+      const expectedShutdownError = state.stop &&
+        /broken pipe|error muxing a packet|error writing trailer|error closing file/i.test(output);
+      if (message && !expectedShutdownError) {
+        log.error(`FFmpeg for ${switchId}: ${message}`);
+      }
     });
     state.process = ffmpeg;
     const audioSender = audio && audioTransport
@@ -260,8 +264,8 @@ async function runVideo({
       while ((end = findJpegEnd(buffer)) >= 0) {
         const frame = buffer.subarray(0, end + 2);
         buffer = buffer.subarray(end + 2);
-        videoSessionStarted = true;
-        await streamManager.streamImageToSwitch(switchId, {
+        const skipSessionReset = videoSessionStarted;
+        const imageStream = streamManager.streamImageToSwitch(switchId, {
           source: { buffer: frame },
           remoteHost,
           remotePort,
@@ -276,8 +280,10 @@ async function runVideo({
           linesPerPacket: streamConfig.lines_per_packet || 4,
           interPacketDelayMs: streamConfig.inter_packet_delay_ms ?? 1,
           waitForAck: false,
-          skipSessionReset: videoSessionStarted,
+          skipSessionReset,
         });
+        videoSessionStarted = true;
+        await imageStream;
         const frameDelayMs = Number(streamConfig.inter_frame_delay_ms ?? 0);
         if (!state.stop && frameDelayMs > 0) {
           await new Promise((resolve) => setTimeout(resolve, frameDelayMs));
