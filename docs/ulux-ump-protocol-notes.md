@@ -240,12 +240,9 @@ audio-data packet.
 
 `AudioPlayRemote` defaults to volume 100, with the Alarm flag clear; the UMP
 spec allows volume changes during playback through `AudioVolume` or the
-switch UI. The bridge now also sets `NoAudioPage` (bit 3), alongside
-`IgnoreAMSNetID` (bit 1). UMP says the audio page may otherwise appear during
-playback, and separately says that changing display pages stops active video.
-Suppressing that page change is therefore necessary when audio accompanies
-video. The implementation sends both streams concurrently, but simultaneous
-playback still needs confirmation on the switch.
+switch UI. Audio-only playback now uses the screenshot's `0x02` flags. Video
+playback additionally sets `NoAudioPage` (bit 3), because changing display
+pages stops active video. Both paths still require confirmation on the switch.
 
 Hardware test on add-on 0.5.182: FFmpeg produced audio and the bridge sent 1,177
 890-byte datagrams to UDP 35000, but the switch remained silent. The local

@@ -137,6 +137,8 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
   assert.deepEqual(pcmChunks, [Buffer.alloc(882, 0x24)]);
   assert.equal(outbound[0].port, 34988);
   assert.equal(outbound[0].data.readUInt8(17), MessageIds.AudioPlayRemote);
+  assert.equal(outbound[0].data.readUInt16LE(22), 0x02);
+  assert.equal(outbound[0].data.readInt16LE(26), 1);
   assert.equal(outbound.at(-1).data.readUInt8(17), MessageIds.AudioStop);
 });
 

@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.192
+
+- Match audio-only `AudioPlayRemote` flags to the protocol-tool example while
+  retaining the no-audio-page flag for video playback.
+
 ## 0.5.191
 
 - Start remote audio when FFmpeg produces its first PCM data, avoiding an idle

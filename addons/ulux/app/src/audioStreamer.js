@@ -184,6 +184,7 @@ async function runAudio(state, {
         state.frameVersion,
         buildAudioPlayRemoteMessage({
           volume: state.volume ?? 100,
+          playFlags: 0x02,
           sequenceId: UMP_AUDIO_SEQUENCE_ID,
           bytesPerFrame: UMP_AUDIO_BYTES_PER_FRAME,
           delayBetweenFrames: UMP_AUDIO_DELAY_BETWEEN_FRAMES,
