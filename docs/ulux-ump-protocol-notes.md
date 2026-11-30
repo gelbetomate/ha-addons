@@ -212,31 +212,129 @@ protocol-level error telegram.
 
 ### Audio Parameters
 
-The same capture confirms these stream parameters:
+The supplied UMP 2.43 pages define two distinct 32-byte control messages.
+Both are host-to-switch messages; the specification says they cannot be
+requested/read. They configure network audio streams, not the audio samples
+themselves.
+
+#### `ID_AUDIOPLAYREMOTE` (`0x99`): host-to-switch playback
+
+The switch receives audio data over the network. The 32-byte UMP message has
+this layout. These pages specify field offsets and widths, but do not state the
+byte order; the bridge's UMP builder currently encodes multibyte control fields
+little-endian.
+
+| Offset | Size | Field | Meaning |
+|---|---:|---|---|
+| 0 | 1 | MessageLength | `0x20` (32 bytes) |
+| 1 | 1 | MessageID | `0x99` |
+| 2-3 | 2 | ActorID | `0x0000` |
+| 4 | 1 | Volume | `0` is off; `100` is maximum |
+| 5 | 1 | Equalizer | `0` Normal, `1` Rock, `2` Jazz, `3` Classic, `4` Pop, `5` user-defined/reserved; cannot be changed during playback |
+| 6-7 | 2 | PlayFlags | Bit field described below |
+| 8-9 | 2 | IncVolumeTime | Milliseconds to reach the requested volume when `IncrementVolume` is set |
+| 10-11 | 2 | SequenceID | Audio stream identifier; sender and receiver values must match |
+| 12-13 | 2 | BytesPerFrame | Audio data bytes per Ethernet frame; the specification requires `882` |
+| 14-15 | 2 | Reserved 1 | Must be `0` |
+| 16-19 | 4 | DelayBetweenFrames | Microseconds between frames; the specification requires `20000` (20 ms) |
+| 20-23 | 4 | IPAddress | Address on which the switch receives audio data |
+| 24-29 | 6 | AMSNetID | AMSNetID associated with the audio data |
+| 30-31 | 2 | Reserved 2 | Must be `0` |
+
+`PlayFlags` is a 16-bit word:
+
+| Bit(s) | Name | Specification meaning |
+|---|---|---|
+| 15-6 | Reserved | Unused; set to `0` |
+| 5 | IncrementVolume | Start at volume zero and increase over `IncVolumeTime` |
+| 4 | DontChangeVolume | Do not apply this message's volume; an alarm still plays at full volume |
+| 3 | NoAudioPage | Do not show the design's audio page; otherwise it may appear for sounds lasting at least 3 seconds |
+| 2 | Reserved | Unused; set to `0` |
+| 1 | IgnoreAMSNetID | Disable AMSNetID compliance checking |
+| 0 | Alarm | Force maximum volume; stop only with `ID_AUDIO_STOP` using its `StopAlarm` bit |
+
+Additional field rules:
+
+- If `Alarm` is clear, playback volume can be changed with `ID_AUDIOVOLUME`
+  or through the switch UI. If `Alarm` is set, the `Volume` field is ignored.
+- `IPAddress=255.255.255.255` makes the switch accept audio streams from all
+  participants; the `SequenceID` must still match.
+- The AMSNetID is used in the audio-packet header. `IgnoreAMSNetID` disables
+  checking it; it does not remove the header requirement.
+- `DelayBetweenFrames` is documented as not currently used for scheduling, but
+  must still be set to `20000`.
+
+#### `ID_AUDIORECORD` (`0x9A`): switch-to-host recording
+
+The host sends this 32-byte UMP message to configure audio recording and
+streaming from the switch. It is not a readable/requestable value.
+
+| Offset | Size | Field | Meaning |
+|---|---:|---|---|
+| 0 | 1 | MessageLength | `0x20` (32 bytes) |
+| 1 | 1 | MessageID | `0x9A` |
+| 2-3 | 2 | ActorID | `0x0000` |
+| 4-5 | 2 | RecordFlags | Bit field described below |
+| 6-7 | 2 | SequenceID | Audio stream identifier; sender and receiver values must match |
+| 8-9 | 2 | BytesPerFrame | Audio data bytes per Ethernet frame; the protocol-tool example uses `882` |
+| 10-11 | 2 | Reserved | Must be `0` |
+| 12-15 | 4 | DelayBetweenFrames | The protocol-tool example uses `20000` microseconds (20 ms) |
+| 16-19 | 4 | MicrophoneSecurityID | Must match the microphone security ID configured in the u::lux project |
+| 20-23 | 4 | IPAddress | Destination for audio data sent by the switch |
+| 24-29 | 6 | AMSNetID | Field exists; the supplied pages do not fully describe its recording-side semantics |
+| 30-31 | 2 | Reserved 2 | Must be `0` |
+
+`RecordFlags` is a 16-bit word:
+
+| Bit(s) | Name | Specification meaning |
+|---|---|---|
+| 15-8 | Reserved | Unused; set to `0` |
+| 7 | RecordFilter | Not implemented |
+| 6 | MicrophoneHighSensitivity | Use the microphone's highest sensitivity; otherwise use normal sensitivity |
+| 5-0 | Reserved | Unused; set to `0` |
+
+For recording, `IPAddress` is where the switch sends audio. Setting it to
+`255.255.255.255` broadcasts the audio to all participants. The
+`MicrophoneSecurityID` is a required project-specific value intended to prevent
+unauthorized microphone use; a non-matching value prevents recording from
+starting. The supplied pages do not define how recording is stopped, nor do
+they show a captured recording datagram; do not infer a stop command or wire
+format from these tables alone.
+
+#### Protocol-tool examples and bridge status
+
+The protocol-tool example shows:
 
 - Local playback: sound index `3`, volume `100`, repeats `5`, repeat delay `2500`.
-- Remote playback (`0x99`): volume `100`, stream flags `0x02`, sequence `1`,
-  `BytesPerFrame=882`, `DelayBetweenFrames=20000`, broadcast IP shown as
-  `255.255.255.255`, no AMSNetID specified.
+- Remote playback (`0x99`): volume `100`, `PlayFlags=0x02`, sequence `1`,
+  `BytesPerFrame=882`, `DelayBetweenFrames=20000`, IP `255.255.255.255`, and
+  no AMSNetID value configured. Because bit 1 is set, AMSNetID checking is
+  disabled for this example.
 - Recording (`0x9A`): record flags `0`, microphone ID `1`, sequence `3`,
-  `BytesPerFrame=882`, `DelayBetweenFrames=20000`, target IP shown as
-  `255.255.255.255` and an AMSnetID field.
-- Additional microphone example: SequenceID `1`, AMSNetID
+  `BytesPerFrame=882`, `DelayBetweenFrames=20000`, IP `255.255.255.255`, and an
+  AMSNetID field. The protocol tool labels the value `MicrophoneID`; the UMP
+  specification names the corresponding field `MicrophoneSecurityID`, which
+  must be checked against the project's configured value rather than assumed
+  to be universally `1`.
+- An additional microphone example uses SequenceID `1` and AMSNetID
   `255.255.255.255.1.1`.
+- In the protocol tool, `Wert=11` appears in the generated play message as
+  `SequenceID=0x000B`. It is an arbitrary stream identifier, not an IP address;
+  the audio-data packets must use the same identifier. The bridge's current
+  stream uses SequenceID `1`.
 
-The UMP description constrains the audio stream: the `AudioPlayRemote`
-SequenceID must match the one sent with the stream, `BytesPerFrame` is 882
-audio-data bytes, and `DelayBetweenFrames` is 20,000 microseconds. The supplied
-protocol-tool screenshots show SequenceID 1 in both the `AudioPlayRemote` and
-`AudioRecord` control messages. The play example leaves its AMSNetID filter
-empty, while the record example uses `255.255.255.255.1.1`; UMP says the
-record-side AMSNetID is used in the audio-packet header. Experimental add-on
-0.5.184 therefore uses SequenceID 1, leaves the play filter empty, and places
-`255.255.255.255.1.1` in the assumed 8-byte data header before 882 PCM bytes.
-Applying the record-side AMSNetID to the opposite playback direction is an
-experiment, not a UMP guarantee. The exact data-header field order and byte
-order remain unconfirmed. Neither screenshot shows an actual UDP 35000
-audio-data packet.
+The bridge's audio-only `AudioPlayRemote` control now uses the playback example's
+`PlayFlags=0x02`, sequence `1`, 882-byte PCM payloads every 20 ms, and broadcast
+IP. Its audio datagram header contains SequenceID `1` and AMSNetID
+`255.255.255.255.1.1`. The control example disables AMSNetID checking, so its
+empty AMSNetID does not filter that stream. The precise byte order of the
+audio-datagram header is not shown in these pages, and the examples do not
+include a captured UDP audio-data packet.
+
+The Assist capture path is not yet equivalent to `ID_AUDIORECORD`: it currently
+uses a separate 16-byte `ULUX` control frame. A compliant UMP recording path
+must send `0x9A` with the configured project MicrophoneSecurityID and target
+address, parse the returned audio datagrams, and establish the stop behavior.
 
 `AudioPlayRemote` defaults to volume 100, with the Alarm flag clear; the UMP
 spec allows volume changes during playback through `AudioVolume` or the
@@ -248,8 +346,9 @@ Hardware test on add-on 0.5.182: FFmpeg produced audio and the bridge sent 1,177
 890-byte datagrams to UDP 35000, but the switch remained silent. The local
 `AudioPlayLocal` Chime does play, so the switch's audio output works; the
 remaining issue is specific to `AudioPlayRemote` framing or stream handling.
-Do not treat remote audio as working until a UMP packet definition or a
-known-good remote-audio capture confirms the datagram format.
+The control-message fields are now documented, but do not treat remote audio as
+working until the exact UDP audio-header layout is confirmed and playback is
+verified on the switch.
 
 Hardware test on add-on 0.5.183: the video displayed but there was still no
 sound. The log shows 97 outgoing 890-byte audio datagrams to UDP 35000 and 888

@@ -132,12 +132,20 @@ Bereits dokumentierte beziehungsweise im Repository vorhandene Punkte:
 
 - `AudioPlayLocal`: lokaler Klangindex.
 - `AudioPlayRemote (0x99)`: Audio vom Host zum u::lux.
-- `AudioRecord (0x9A)`: vorgesehener Audio-Rueckkanal; Payload und Timing muessen noch durch kontrollierte Mitschnitte bestaetigt werden.
+- `AudioRecord (0x9A)`: dokumentierter Host-zu-Switch-Aufnahmebefehl mit
+  SequenceID, Framegroesse, Ziel-IP und projektgebundener
+  MicrophoneSecurityID. Die Bridge sendet diesen UMP-Befehl noch nicht.
+- `AudioPlayRemote` und `AudioRecord` sind getrennte 32-Byte-Nachrichten; ihre
+  Felddefinitionen und Flags sind in
+  [`ulux-ump-protocol-notes.md`](./ulux-ump-protocol-notes.md) transkribiert.
 - `VideoState (0xA1)`, `VideoStart (0xA2)` und Video-Daten: Faehigkeit, Grenzen und Streaming.
 - `ID-Event (0x51)`: im Bridge-Code bereits dekodiert; erzeugt `ulux_key`-Events fuer Tastenflanken.
 - `KeyAction (0xB1)`: in der Protokolltabelle erwaehnt, aber in den vorhandenen Beispielen und im aktuellen Decoder noch nicht bestaetigt.
 
-Vor produktiver Audio-/Mikrofonimplementierung werden widerspruechliche Audio-IDs in den aktuellen Buildern und Protokollnotizen vereinheitlicht. Unbestaetigte Payloads werden nicht als fertiger Vertrag behandelt.
+Die bestehende 16-Byte-`ULUX`-Control-Message auf Port 35004 ist kein Ersatz fuer
+UMP `AudioRecord`. Vor produktiver Mikrofonaufnahme muessen der UMP-Startbefehl,
+die projektgebundene MicrophoneSecurityID, der empfangene Datagramm-Header und
+das Stop-Verhalten umgesetzt beziehungsweise bestaetigt werden.
 
 ## Phasen
 
@@ -150,8 +158,13 @@ Vor produktiver Audio-/Mikrofonimplementierung werden widerspruechliche Audio-ID
 ### Phase 2: Sichere Steuerung
 
 - [x] lokale Sounds, Lautstaerke und Stop als HA-`media_player` anbinden.
-- [x] Audio-Control-Frame fuer Mikrofon-/Lautsprecherfreigabe anbinden.
+- [x] Experimentelles `ULUX`-Audio-Control-Frame auf Port 35004 anbinden
+  (nicht UMP `AudioRecord`; nur als Zwischenloesung).
 - [x] PCM-/A-Law-Audioframes mit optionalem 4-Byte-Header dekodieren.
+- [ ] UMP `AudioRecord`-Frames mit passender SequenceID und
+  MicrophoneSecurityID senden und empfangene UMP-Audiodatagramme dekodieren.
+- [ ] UMP-Aufnahme sicher beenden; das Stop-Verhalten ist noch nicht aus den
+  vorliegenden Protokollseiten ableitbar.
 - [x] 60-ms-Jitterpuffer und 20-ms-PCM-Ausgang implementieren.
 - [ ] Seitenwechsel als Streamvorbereitung anbinden.
 - [x] exklusiven Bildstreammodus in der Bridge einfuehren.
