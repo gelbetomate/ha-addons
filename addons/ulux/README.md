@@ -93,12 +93,13 @@ werden in Home Assistant über `ulux_sensor`, `ulux_event`, `ulux_key` und
 
 Die Bridge stellt Wyoming auf TCP-Port `10700` bereit. In Home Assistant über
 **Einstellungen → Geräte & Dienste → Integration hinzufügen → Wyoming Protocol**
-verbinden. Bei mehreren Geräten `wyoming_switch_id` setzen. `audio_target_ip`
-muss die im Netzwerk erreichbare IP des HA-/Add-on-Hosts sein. Trage
-`assist_mic_security_id` zusätzlich in den Add-on-Optionen ein; sie muss exakt
-der im u::lux-Projekt konfigurierten MicrophoneSecurityID entsprechen.
-Wyoming verwendet 22.05-kHz-Mono-PCM und UMP
-`AudioRecord`/`AudioPlayRemote`.
+verbinden. Bei mehreren Geräten `wyoming_switch_id` setzen. Für
+Mikrofonaufnahme muss `audio_target_ip` die im Netzwerk erreichbare IP des
+HA-/Add-on-Hosts sein. `assist_mic_security_id` ist ebenfalls nur dafür nötig;
+setze sie dann exakt auf die im u::lux-Projekt konfigurierte
+MicrophoneSecurityID. Beide Optionen können für Wiedergabe-Tests wie den
+mitgelieferten MP3-Test leer bleiben. Wyoming verwendet 22.05-kHz-Mono-PCM und
+UMP `AudioRecord`/`AudioPlayRemote`.
 
 ## What It Does
 
@@ -132,7 +133,7 @@ ws://<bridge>:8099/api/audio/ws/<switch_id>?mode=duplex
 metadata plus binary 22.05-kHz mono PCM payloads. `send` accepts binary
 22.05-kHz mono PCM, starts UMP `AudioPlayRemote` on the first frame, and sends
 882-byte UMP audio packets every 20 ms. Receive mode requires
-`audio_target_ip` and `assist_mic_security_id`.
+`audio_target_ip` and `assist_mic_security_id`; send mode does not.
 
 The audio transport is intentionally separate from the UMP control listener.
 It decodes UMP audio datagrams (8-byte stream/AMSNetID header plus 882 bytes of

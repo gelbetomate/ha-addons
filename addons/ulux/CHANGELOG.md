@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.194
+
+- Keep the optional microphone security ID unset by default so existing
+  installations can update without configuring microphone recording first.
+
 ## 0.5.193
 
 - Replace the experimental audio control frame with UMP `AudioRecord`,
