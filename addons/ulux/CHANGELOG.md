@@ -1,5 +1,12 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.191
+
+- Start remote audio when FFmpeg produces its first PCM data, avoiding an idle
+  interval after the UMP playback command.
+- Send the first video packet immediately after `VideoStart` instead of waiting
+  a fixed second.
+
 ## 0.5.190
 
 - Add configurable radio and test-video URLs to the bridge UI.

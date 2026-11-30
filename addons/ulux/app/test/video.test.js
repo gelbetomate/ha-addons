@@ -166,6 +166,84 @@ test('a changed PageIndex stops an active file stream and cancels its frame', as
   assert.deepEqual(ffmpegErrors, []);
 });
 
+test('starts video audio only after FFmpeg produces PCM data', async () => {
+  let resolveSpawned;
+  let resolveSenderStopped;
+  const spawned = new Promise((resolve) => {
+    resolveSpawned = resolve;
+  });
+  const senderStopped = new Promise((resolve) => {
+    resolveSenderStopped = resolve;
+  });
+  const outbound = [];
+  const eventOrder = [];
+  const streamer = createVideoStreamer({
+    streamManager: { cancel() {} },
+    udpSend(_host, _port, packet) {
+      outbound.push(packet);
+      if (
+        packet.readUInt16LE(0) === 0x8601 &&
+        packet.readUInt8(17) === MessageIds.AudioPlayRemote
+      ) {
+        eventOrder.push('control-start');
+      }
+    },
+    log: { debug() {}, info() {}, warning() {}, error() {} },
+    streamConfig: { width: 176, height: 184 },
+    audioTransport: {
+      createSender() {
+        return {
+          start() { eventOrder.push('sender-start'); },
+          push() { eventOrder.push('pcm'); },
+          stop() { resolveSenderStopped(); },
+        };
+      },
+    },
+    spawnProcess() {
+      const child = new EventEmitter();
+      child.exitCode = null;
+      child.stdout = new PassThrough();
+      child.stderr = new PassThrough();
+      child.stdio = [null, child.stdout, child.stderr, new PassThrough()];
+      child.kill = () => {
+        child.stdout.end();
+        child.stderr.end();
+        child.stdio[3].end();
+        child.exitCode = 143;
+        child.emit('close', 143, null);
+      };
+      resolveSpawned(child);
+      return child;
+    },
+  });
+
+  streamer.start('test-switch', {
+    source: 'https://example.invalid/video.mp4',
+    remoteHost: '192.0.2.1',
+    remotePort: 34988,
+    deviceId: 1,
+    frameVersion: 0x0232,
+    actorId: 1,
+    audio: true,
+    loop: false,
+  });
+
+  const child = await withTimeout(spawned, 'FFmpeg did not start', 3000);
+  assert.deepEqual(eventOrder, []);
+  child.stdio[3].write(Buffer.alloc(128, 0x24));
+  assert.deepEqual(eventOrder, ['control-start', 'sender-start', 'pcm']);
+
+  streamer.stop('test-switch');
+  await withTimeout(senderStopped, 'Video audio sender did not stop', 3000);
+  assert.equal(
+    outbound.filter(
+      (packet) => packet.readUInt16LE(0) === 0x8601 &&
+        packet.readUInt8(17) === MessageIds.AudioPlayRemote
+    ).length,
+    1,
+  );
+});
+
 test('forwards a received PageIndex to the active video streamer', () => {
   let changedPage = null;
   handlePage(
@@ -219,6 +297,39 @@ test('cancels pending video packets when a stream is interrupted', async () => {
 
   assert.equal(result.cancelled, true);
   assert.equal(packetCount, 1);
+});
+
+test('sends the first video packet without a fixed post-VideoStart delay', async () => {
+  const sent = [];
+  const delays = [];
+  const streamManager = createStreamManager({
+    udpSend(_host, _port, packet) {
+      sent.push(packet);
+    },
+    log: { debug() {}, info() {}, warning() {} },
+    sleepFn: async (delay) => delays.push(delay),
+  });
+
+  await streamManager.streamImageToSwitch('test-switch', {
+    source: { testPattern: { frame: 0 } },
+    remoteHost: '192.0.2.1',
+    remotePort: 34988,
+    udpSend(_host, _port, packet) {
+      sent.push(packet);
+    },
+    log: { debug() {}, info() {}, warning() {} },
+    width: 16,
+    height: 16,
+    linesPerPacket: 16,
+    interPacketDelayMs: 0,
+    waitForAck: false,
+    sequenceId: 7,
+  });
+
+  assert.equal(sent[0].readUInt8(17), MessageIds.VideoStop);
+  assert.equal(sent[1].readUInt8(17), MessageIds.VideoStart);
+  assert.equal(sent[2].readUInt16LE(0), 0x8602);
+  assert.deepEqual(delays, [50]);
 });
 
 function withTimeout(promise, message, timeoutMs = 2000) {

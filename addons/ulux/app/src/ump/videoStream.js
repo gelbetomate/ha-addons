@@ -16,7 +16,7 @@ const DEFAULT_HEIGHT = 184;
 const DEFAULT_LINES_PER_PACKET = 4;
 const DEFAULT_INTER_PACKET_DELAY_MS = 5;
 
-function createStreamManager({ udpSend, waitForVideoAck, log }) {
+function createStreamManager({ udpSend, waitForVideoAck, log, sleepFn = sleep }) {
   const active = new Map();
   const chains = new Map();
   const generations = new Map();
@@ -44,6 +44,7 @@ function createStreamManager({ udpSend, waitForVideoAck, log }) {
               udpSend,
               waitForVideoAck,
               log,
+              sleepFn,
               ...options,
               shouldStop: () => generations.get(key) !== generation,
             });
@@ -93,6 +94,7 @@ async function streamImageToSwitch({
   waitForAck = true,
   sequenceId,
   skipSessionReset = false,
+  sleepFn = sleep,
   shouldStop = () => false,
 }) {
   if (!remoteHost || typeof udpSend !== 'function') {
@@ -109,6 +111,8 @@ async function streamImageToSwitch({
   const seqId = Number.isInteger(sequenceId)
     ? sequenceId >>> 0
     : ((Date.now() >>> 0) & 0x7FFFFFFF);
+  const rgb565 = toRgb565LE(image, width, height);
+  const bytesPerLine = width * 2;
 
   if (!skipSessionReset) {
     // Reset a previous session before starting the next snapshot. The switch
@@ -120,7 +124,7 @@ async function streamImageToSwitch({
       buildVideoStopMessage(seqId),
     );
     udpSend(remoteHost, remotePort, stopTelegram);
-    await sleep(50);
+    await sleepFn(50);
 
     // Start stream session so the switch can prepare its framebuffer.
     const startTelegram = buildTelegramForDevice(
@@ -129,11 +133,7 @@ async function streamImageToSwitch({
       buildVideoStartMessage(seqId, actorId),
     );
     udpSend(remoteHost, remotePort, startTelegram);
-    await sleep(1000);
   }
-
-  const rgb565 = toRgb565LE(image, width, height);
-  const bytesPerLine = width * 2;
 
   log.info(
     `Streaming image to ${remoteHost}:${remotePort} ` +
@@ -180,7 +180,7 @@ async function streamImageToSwitch({
 
     if (interPacketDelayMs > 0) {
       // The switch display pipeline is slow; pace packets to avoid drops.
-      await sleep(interPacketDelayMs);
+      await sleepFn(interPacketDelayMs);
     }
   }
 

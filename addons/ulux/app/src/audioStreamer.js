@@ -179,24 +179,25 @@ async function runAudio(state, {
     if (!audioOutputStarted) {
       audioOutputStarted = true;
       log.info(`FFmpeg audio output started for ${state.switchId}`);
+      const control = buildTelegramForDevice(
+        state.deviceId,
+        state.frameVersion,
+        buildAudioPlayRemoteMessage({
+          volume: state.volume ?? 100,
+          sequenceId: UMP_AUDIO_SEQUENCE_ID,
+          bytesPerFrame: UMP_AUDIO_BYTES_PER_FRAME,
+          delayBetweenFrames: UMP_AUDIO_DELAY_BETWEEN_FRAMES,
+        }),
+      );
+      udpSend(state.remoteHost, state.remotePort, control);
+      state.remoteStarted = true;
+      sender.start();
+      log.info(
+        `Starting audio-only stream for ${state.switchId} to ${state.remoteHost}:${audioPort}`
+      );
     }
     sender.push(chunk);
   });
-
-  const control = buildTelegramForDevice(
-    state.deviceId,
-    state.frameVersion,
-    buildAudioPlayRemoteMessage({
-      volume: state.volume ?? 100,
-      sequenceId: UMP_AUDIO_SEQUENCE_ID,
-      bytesPerFrame: UMP_AUDIO_BYTES_PER_FRAME,
-      delayBetweenFrames: UMP_AUDIO_DELAY_BETWEEN_FRAMES,
-    }),
-  );
-  udpSend(state.remoteHost, state.remotePort, control);
-  state.remoteStarted = true;
-  sender.start();
-  log.info(`Starting audio-only stream for ${state.switchId} to ${state.remoteHost}:${audioPort}`);
 
   const result = await closed;
   finish(state, false);

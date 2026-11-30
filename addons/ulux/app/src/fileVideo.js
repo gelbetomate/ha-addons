@@ -220,30 +220,31 @@ async function runVideo({
     let audioNoDataTimer = null;
     let audioRemoteStarted = false;
     if (audioSender && audioPipe) {
-      log.info(`Starting outbound audio stream for ${switchId} to ${remoteHost}:${audioPort}`);
-      const control = buildTelegramForDevice(
-        deviceId,
-        frameVersion,
-        buildAudioPlayRemoteMessage({
-          sequenceId: UMP_AUDIO_SEQUENCE_ID,
-          bytesPerFrame: UMP_AUDIO_BYTES_PER_FRAME,
-          delayBetweenFrames: UMP_AUDIO_DELAY_BETWEEN_FRAMES,
-        }),
-      );
-      udpSend(remoteHost, remotePort, control);
-      audioRemoteStarted = true;
-      audioSender.start();
       audioNoDataTimer = setTimeout(() => {
         if (!audioOutputStarted && !state.stop) {
           log.warning(`FFmpeg has produced no decoded audio for ${switchId} after 5 seconds`);
         }
       }, 5000);
       audioPipe.on('data', (chunk) => {
+        if (state.stop) return;
         if (!audioOutputStarted) {
           audioOutputStarted = true;
           clearTimeout(audioNoDataTimer);
           audioNoDataTimer = null;
           log.info(`FFmpeg audio output started for ${switchId} (${chunk.length} initial bytes)`);
+          const control = buildTelegramForDevice(
+            deviceId,
+            frameVersion,
+            buildAudioPlayRemoteMessage({
+              sequenceId: UMP_AUDIO_SEQUENCE_ID,
+              bytesPerFrame: UMP_AUDIO_BYTES_PER_FRAME,
+              delayBetweenFrames: UMP_AUDIO_DELAY_BETWEEN_FRAMES,
+            }),
+          );
+          udpSend(remoteHost, remotePort, control);
+          audioRemoteStarted = true;
+          audioSender.start();
+          log.info(`Starting outbound audio stream for ${switchId} to ${remoteHost}:${audioPort}`);
         }
         audioSender.push(chunk);
       });

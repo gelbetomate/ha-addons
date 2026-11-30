@@ -82,6 +82,10 @@ Wiedergabe ist experimentell und muss auf dem echten u::lux bestaetigt werden.
 Die Bridge bleibt aktuell der UMP-Sender; HA waehlt die Quelle und steuert den
 Stream ueber die Integration.
 
+Der `AudioPlayRemote`-Befehl wird erst gesendet, wenn FFmpeg den ersten PCM-Chunk
+geliefert hat. Beim Video folgt das erste Datenpaket direkt auf `VideoStart`;
+die Wiedergabe auf dem echten u::lux muss weiterhin bestaetigt werden.
+
 ### Erledigt: selektives GeekMagic-Update und u::lux-Seitenstream
 
 Kompatible Upstream-Verbesserungen wurden ohne Austausch des bestehenden

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const test = require('node:test');
-const { PassThrough, Readable } = require('node:stream');
+const { PassThrough } = require('node:stream');
 const { buildUmpAudioDatagram } = require('../src/audio');
 const { createAudioStreamer, defaultAudioPath } = require('../src/audioStreamer');
 const { buildAudioPlayRemoteMessage } = require('../src/ump/builder');
@@ -64,9 +64,14 @@ test('rejects invalid UMP audio header fields', () => {
 test('streams audio-only PCM and sends UMP stop when the source ends', async () => {
   const outbound = [];
   const pcmChunks = [];
+  const eventOrder = [];
+  let resolveSpawned;
   let senderStopped;
   const stopped = new Promise((resolve) => {
     senderStopped = resolve;
+  });
+  const spawned = new Promise((resolve) => {
+    resolveSpawned = resolve;
   });
   let senderOptions;
   const streamer = createAudioStreamer({
@@ -74,8 +79,11 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
       createSender(options) {
         senderOptions = options;
         return {
-          start() {},
-          push(chunk) { pcmChunks.push(Buffer.from(chunk)); },
+          start() { eventOrder.push('sender-start'); },
+          push(chunk) {
+            pcmChunks.push(Buffer.from(chunk));
+            eventOrder.push('pcm');
+          },
           stop() { senderStopped(); },
         };
       },
@@ -83,6 +91,9 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
     audioPort: 35000,
     udpSend(host, port, data) {
       outbound.push({ host, port, data });
+      if (data.readUInt8(17) === MessageIds.AudioPlayRemote) {
+        eventOrder.push('control-start');
+      }
     },
     log: { debug() {}, info() {}, warning() {}, error() {} },
     spawnProcess(command, args) {
@@ -91,14 +102,10 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
       assert.equal(args.includes('-re'), false);
       const child = new EventEmitter();
       child.exitCode = null;
-      child.stdout = Readable.from([Buffer.alloc(882, 0x24)]);
+      child.stdout = new PassThrough();
       child.stderr = new PassThrough();
       child.kill = () => {};
-      child.stderr.end();
-      setTimeout(() => {
-        child.exitCode = 0;
-        child.emit('close', 0, null);
-      }, 20);
+      resolveSpawned(child);
       return child;
     },
   });
@@ -110,6 +117,16 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
     deviceId: 1,
     frameVersion: 0x0232,
   });
+  const child = await withTimeout(spawned, 'FFmpeg did not start');
+  assert.equal(outbound.length, 0);
+
+  child.stdout.write(Buffer.alloc(882, 0x24));
+  assert.deepEqual(eventOrder, ['control-start', 'sender-start', 'pcm']);
+  child.stdout.end();
+  child.stderr.end();
+  child.exitCode = 0;
+  child.emit('close', 0, null);
+
   await withTimeout(stopped, 'Audio sender did not stop after EOF');
 
   assert.equal(senderOptions.remoteHost, '192.0.2.1');
@@ -119,11 +136,11 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
   assert.equal(senderOptions.umpHeader.amsNetId.length, 6);
   assert.deepEqual(pcmChunks, [Buffer.alloc(882, 0x24)]);
   assert.equal(outbound[0].port, 34988);
-  assert.equal(outbound[0].data.readUInt8(17), 0x99);
+  assert.equal(outbound[0].data.readUInt8(17), MessageIds.AudioPlayRemote);
   assert.equal(outbound.at(-1).data.readUInt8(17), MessageIds.AudioStop);
 });
 
-test('stopping an audio-only stream kills FFmpeg and sends AudioStop', async () => {
+test('stopping before PCM starts kills FFmpeg without starting remote audio', async () => {
   let resolveSpawned;
   let senderStopped;
   let killed = false;
@@ -177,10 +194,7 @@ test('stopping an audio-only stream kills FFmpeg and sends AudioStop', async () 
   await withTimeout(stopped, 'Audio sender did not stop');
 
   assert.equal(killed, true);
-  assert.equal(
-    outbound.filter((packet) => packet.data.readUInt8(17) === MessageIds.AudioStop).length,
-    1,
-  );
+  assert.deepEqual(outbound, []);
   assert.equal(streamer.stop('test-switch'), false);
 });
 
