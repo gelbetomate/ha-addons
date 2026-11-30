@@ -18,7 +18,7 @@ const handleIR = require('./ir');
  * Handler signature: handler(msg, ctx, services) → void
  *   msg      — parsed message object from parseTelegram()
  *   ctx      — full packet context
- *   services — { config, haClient, mqttClient, assistSession, discoveryRegistry, udpSend, log }
+ * services — { config, haClient, mqttClient, assistSession, discoveryRegistry, videoStreamer, udpSend, log }
  */
 const HANDLERS = {
   [MessageIds.IdState]: handleState,
@@ -48,11 +48,21 @@ const HANDLERS = {
  * @param {object|null} services.haClient    - HA WebSocket client (or null)
  * @param {object|null} services.mqttClient  - MQTT client (or null)
  * @param {object|null} services.discoveryRegistry - In-memory discovery registry
+ * @param {object|null} services.videoStreamer - Active file-video streamer
  * @param {Function}    services.udpSend     - udpSend(host, port, buf) for replies
  * @param {object}      services.log         - Logger
  * @returns {Function} dispatch(ctx) — called for each received UDP packet
  */
-function createDispatcher({ config, haClient, mqttClient, assistSession, discoveryRegistry, udpSend, log }) {
+function createDispatcher({
+  config,
+  haClient,
+  mqttClient,
+  assistSession,
+  discoveryRegistry,
+  videoStreamer,
+  udpSend,
+  log,
+}) {
   return function dispatch(ctx) {
     const { raw, hex, senderIp, senderPort, switch: sw, timestamp } = ctx;
 
@@ -125,7 +135,16 @@ function createDispatcher({ config, haClient, mqttClient, assistSession, discove
       const handler = HANDLERS[msg.msgId];
       if (handler) {
         try {
-          handler(msg, enrichedCtx, { config, haClient, mqttClient, assistSession, discoveryRegistry, udpSend, log });
+          handler(msg, enrichedCtx, {
+            config,
+            haClient,
+            mqttClient,
+            assistSession,
+            discoveryRegistry,
+            videoStreamer,
+            udpSend,
+            log,
+          });
         } catch (err) {
           log.error(`Handler error for msgId=0x${msg.msgId.toString(16)}:`, err.message);
         }

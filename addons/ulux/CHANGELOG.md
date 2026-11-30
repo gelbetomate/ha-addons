@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.186
+
+- Stop active video and audio output, including any in-flight frame packets,
+  when the displayed page changes.
+
 ## 0.5.185
 
 - Display a `VIDEO ERROR` card and stop retrying when the video source returns

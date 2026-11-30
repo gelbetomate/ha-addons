@@ -97,6 +97,16 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
   const autoProbeLastAttempt = new Map();
   const displayStreamManager = streamManager || createStreamManager({ udpSend, waitForVideoAck, log });
   const testVideoLoops = new Map();
+  function stopStreamsForPageChange(switchId) {
+    const testLoop = testVideoLoops.get(switchId);
+    if (testLoop) {
+      testLoop.stop = true;
+      testVideoLoops.delete(switchId);
+    }
+    fileVideoStreamer.stop(switchId);
+    displayStreamManager.cancel?.(switchId);
+  }
+
   const fileVideoStreamer = videoStreamer || createVideoStreamer({
     streamManager: displayStreamManager,
     udpSend,
@@ -118,6 +128,10 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
         ),
       );
       log.info(`Requested VideoState from ${target.ip}:${targetPort}`);
+    },
+    getCurrentPageIndex: (switchId) => {
+      const device = discoveryRegistry?.getStore?.()?.get?.(switchId);
+      return device?.current_page ?? device?.ump_page_index ?? null;
     },
     getVideoState: (switchId) => discoveryRegistry?.getStore?.()?.get?.(switchId)?.video_state || null,
   });
@@ -429,6 +443,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
       testVideoLoops.delete(switchId);
       const pageIndex = Number.isInteger(Number(body.page_index)) ? Number(body.page_index) : null;
       if (pageIndex !== null) {
+        stopStreamsForPageChange(switchId);
         udpSend(sw.ip, sw.port || config.listen_port || 34988, buildTelegramForDevice(
           sw.ump_device_id || 0x5d,
           sw.ump_frame_version || 0x0232,
@@ -445,6 +460,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
         deviceId: sw.ump_device_id || 0x5d,
         frameVersion: sw.ump_frame_version || 0x0232,
         actorId: body.actor_id ?? streamCfg.actor_id ?? 1,
+        pageIndex,
         audio: body.audio !== false,
       });
       return respond(res, 202, { ok: true, switch_id: switchId, page_index: pageIndex });
@@ -465,6 +481,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
       const remotePort = sw.port || config.listen_port || 34988;
       const pageIndex = Number.isInteger(Number(body.page_index)) ? Number(body.page_index) : null;
       if (pageIndex !== null) {
+        displayStreamManager.cancel?.(switchId);
         udpSend(sw.ip, remotePort, buildTelegramForDevice(
           sw.ump_device_id || 0x5d,
           sw.ump_frame_version || 0x0232,
@@ -662,6 +679,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
         body.page_index ?? body.page ?? body.page_number ?? 0
       ));
       const pageNumber = pageIndex;
+      stopStreamsForPageChange(switchId);
       const telegram = buildTelegramForDevice(
         target.ump_device_id,
         target.ump_frame_version,
@@ -1117,6 +1135,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
           ? null
           : Number(payload.page_index);
         if (Number.isInteger(pageIndex) && pageIndex >= 0) {
+          stopStreamsForPageChange(switchId);
           udpSend(
             sw.ip,
             remotePort,

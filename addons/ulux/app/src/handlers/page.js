@@ -16,7 +16,14 @@ const { MessageIds } = require('../ump/messageIds');
  * @param {object} ctx      - Packet context {senderIp, senderPort, switch, timestamp, ...}
  * @param {object} services - {config, haClient, mqttClient, discoveryRegistry, log}
  */
-function handlePage(msg, ctx, { config, haClient, mqttClient, discoveryRegistry, log }) {
+function handlePage(msg, ctx, {
+  config,
+  haClient,
+  mqttClient,
+  discoveryRegistry,
+  videoStreamer,
+  log,
+}) {
   const { senderIp, switch: sw, timestamp } = ctx;
   const data = msg.data;
 
@@ -25,6 +32,7 @@ function handlePage(msg, ctx, { config, haClient, mqttClient, discoveryRegistry,
     const pageIndex = data.readUInt8(4);
 
     log.info(`PageIndex from "${sw.name}" (${senderIp}): ${pageIndex} (Page ${pageIndex + 1})`);
+    videoStreamer?.pageChanged?.(sw.switch_id || senderIp, pageIndex);
 
     if (discoveryRegistry) {
       discoveryRegistry.updateCurrentPage?.(senderIp, pageIndex);

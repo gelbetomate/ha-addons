@@ -26,6 +26,7 @@ function createVideoStreamer({
   audioPort = 35000,
   requestVideoState,
   getVideoState,
+  getCurrentPageIndex,
   spawnProcess = spawn,
 }) {
   const active = new Map();
@@ -33,7 +34,14 @@ function createVideoStreamer({
   return {
     start(switchId, options) {
       this.stop(switchId);
-      const state = { stop: false, process: null };
+      const currentPageIndex = Number.isInteger(options.pageIndex)
+        ? options.pageIndex
+        : getCurrentPageIndex?.(switchId);
+      const state = {
+        stop: false,
+        process: null,
+        pageIndex: Number.isInteger(currentPageIndex) ? currentPageIndex : null,
+      };
       active.set(String(switchId), state);
       runVideo({
         switchId,
@@ -62,7 +70,25 @@ function createVideoStreamer({
       if (!state) return;
       state.stop = true;
       state.process?.kill('SIGTERM');
+      streamManager.cancel?.(switchId);
       active.delete(String(switchId));
+    },
+
+    pageChanged(switchId, pageIndex) {
+      if (!Number.isInteger(pageIndex) || pageIndex < 0) return false;
+      const state = active.get(String(switchId));
+      if (!state) return false;
+      if (state.pageIndex === null) {
+        state.pageIndex = pageIndex;
+        return false;
+      }
+      if (state.pageIndex === pageIndex) return false;
+
+      log.info(
+        `Page changed for ${switchId} (${state.pageIndex} -> ${pageIndex}); stopping video stream`
+      );
+      this.stop(switchId);
+      return true;
     },
   };
 }
@@ -234,6 +260,7 @@ async function runVideo({
       while ((end = findJpegEnd(buffer)) >= 0) {
         const frame = buffer.subarray(0, end + 2);
         buffer = buffer.subarray(end + 2);
+        videoSessionStarted = true;
         await streamManager.streamImageToSwitch(switchId, {
           source: { buffer: frame },
           remoteHost,
@@ -251,7 +278,6 @@ async function runVideo({
           waitForAck: false,
           skipSessionReset: videoSessionStarted,
         });
-        videoSessionStarted = true;
         const frameDelayMs = Number(streamConfig.inter_frame_delay_ms ?? 0);
         if (!state.stop && frameDelayMs > 0) {
           await new Promise((resolve) => setTimeout(resolve, frameDelayMs));

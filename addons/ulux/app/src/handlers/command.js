@@ -39,7 +39,14 @@ const DISPLAY_VIDEO_COMMAND = 'display/video';
  *   <base_topic>/<switch_id>/cmd/audio/volume
  *   <base_topic>/<switch_id>/cmd/raw
  */
-async function handleCommandMessage(cmd, { config, udpSend, discoveryRegistry, videoStreamer, log }) {
+async function handleCommandMessage(cmd, {
+  config,
+  udpSend,
+  discoveryRegistry,
+  videoStreamer,
+  streamManager,
+  log,
+}) {
   if (!cmd || !cmd.command) return;
 
   const sw = findSwitchTarget(cmd.switchId, config.switches, discoveryRegistry);
@@ -62,6 +69,8 @@ async function handleCommandMessage(cmd, { config, udpSend, discoveryRegistry, v
       }
       const targetPage = coerceNonNegativeInt(payload.page_index ?? payload.page);
       if (targetPage !== null) {
+        videoStreamer.stop(cmd.switchId);
+        streamManager?.cancel?.(cmd.switchId);
         udpSend(sw.ip, remotePort, buildTelegramForDevice(
           deviceId,
           frameVersion,
@@ -78,6 +87,7 @@ async function handleCommandMessage(cmd, { config, udpSend, discoveryRegistry, v
         actorId: coercePositiveInt(payload.actor_id)
           ?? coercePositiveInt(config.stream?.actor_id)
           ?? 1,
+        pageIndex: targetPage,
         audio: payload.audio !== false,
       });
       log.info(`MQTT: started video stream for ${sw.ip}:${remotePort}`);
@@ -100,6 +110,8 @@ async function handleCommandMessage(cmd, { config, udpSend, discoveryRegistry, v
       const prepareDisplay = targetPage !== null || payload.activate === true;
 
       if (targetPage !== null) {
+        videoStreamer?.stop?.(cmd.switchId);
+        streamManager?.cancel?.(cmd.switchId);
         const pageTelegram = buildTelegramForDevice(
           deviceId,
           frameVersion,
@@ -154,6 +166,8 @@ async function handleCommandMessage(cmd, { config, udpSend, discoveryRegistry, v
 
     case 'page':
     case 'set_page': {
+      videoStreamer?.stop?.(cmd.switchId);
+      streamManager?.cancel?.(cmd.switchId);
       const pageIndex = typeof cmd.payload === 'object' && cmd.payload !== null
         ? Number(cmd.payload.page ?? cmd.payload.page_index ?? 0)
         : Number(cmd.payload ?? 0);

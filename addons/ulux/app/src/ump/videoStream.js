@@ -21,6 +21,13 @@ function createStreamManager({ udpSend, waitForVideoAck, log }) {
   const chains = new Map();
   const generations = new Map();
 
+  function cancel(switchKey) {
+    const key = String(switchKey);
+    generations.set(key, (generations.get(key) || 0) + 1);
+    active.delete(key);
+    return { cancelled: true };
+  }
+
   return {
     async streamImageToSwitch(switchKey, options) {
       const key = String(switchKey);
@@ -52,12 +59,12 @@ function createStreamManager({ udpSend, waitForVideoAck, log }) {
       }
     },
 
+    cancel,
+
     stop(switchKey, remoteHost, remotePort, sequenceId = 1) {
-      const key = String(switchKey);
-      generations.set(key, (generations.get(key) || 0) + 1);
+      cancel(switchKey);
       const telegram = buildTelegram(buildVideoStopMessage(sequenceId));
       udpSend(remoteHost, remotePort, telegram);
-      active.delete(key);
       return { stopped: true };
     },
 

@@ -122,6 +122,10 @@ async function main() {
     streamConfig: config.stream || {},
     audioTransport,
     audioPort: config.audio_port || 35000,
+    getCurrentPageIndex: (switchId) => {
+      const device = registryStore.get(switchId);
+      return device?.current_page ?? device?.ump_page_index ?? null;
+    },
     requestVideoState: ({ switchId, deviceId, frameVersion, actorId }) => {
       const target = registryStore.get(switchId);
       if (!target?.ip) return;
@@ -188,6 +192,7 @@ async function main() {
         udpSend: udpServer.send,
         discoveryRegistry,
         videoStreamer,
+        streamManager,
         log,
       }),
       handleMqttRegistryCommand
@@ -201,6 +206,7 @@ async function main() {
     mqttClient,
     assistSession,
     discoveryRegistry,
+    videoStreamer,
     udpSend: udpServer.send,
     log,
   });
