@@ -665,6 +665,7 @@
     <div class="tabs">
       <button class="tab-button active" data-tab="devices">Devices</button>
       <button class="tab-button" data-tab="discovery">Discovery</button>
+      <button class="tab-button" data-tab="media">Media</button>
       <button class="tab-button" data-tab="mqtt">MQTT</button>
     </div>
 
@@ -704,6 +705,28 @@
           <button class="btn-primary" id="importSelectedBtn">Import Selected</button>
           <button class="btn-secondary" id="importAllBtn">Import All</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Media Sources Tab -->
+    <div id="media" class="tab-content">
+      <div class="section">
+        <h2>Media Sources</h2>
+        <p style="color: var(--ha-text-secondary); margin-bottom: 20px; font-size: 14px;">
+          Configure the radio and test-video URLs used by the device buttons. The bundled MP3 test clip is fixed.
+        </p>
+        <div class="form-group">
+          <label for="radioStreamUrl">Radio stream URL</label>
+          <input type="url" id="radioStreamUrl" value="https://stream.technolovers.fm/house">
+        </div>
+        <div class="form-group">
+          <label for="videoTestUrl">Test video URL</label>
+          <input type="url" id="videoTestUrl" value="https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm">
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-primary" id="mediaSourcesSaveBtn">Save media sources</button>
+        </div>
+        <div id="mediaSourcesAlert" class="alert" style="margin-top: 16px;"></div>
       </div>
     </div>
 
@@ -1126,13 +1149,11 @@
             <div class="device-actions">
               <button class="btn-secondary btn-small" onclick="quickToggleDisplay('${dev.switch_id}', ${isDisplayActive})">${isDisplayActive ? 'Standby' : 'Wake'}</button>
               <button class="btn-secondary btn-small" onclick="quickPlayChime('${dev.switch_id}')">Chime</button>
-              <button class="btn-secondary btn-small" onclick="quickPlayVideo('${dev.switch_id}')">Centaur MPG</button>
-              <button class="btn-secondary btn-small" title="Wikimedia Commons, CC BY-SA 4.0" onclick="quickPlayWikimediaVideo('${dev.switch_id}')">Big Buck Bunny + Audio</button>
-            </div>
-            <div class="device-actions" style="flex-wrap: wrap;">
-              <input class="audio-source-input" type="text" aria-label="Audio source URL or file path" value="https://stream.technolovers.fm/house">
-              <button class="btn-secondary btn-small" onclick="quickPlayAudioOnly('${dev.switch_id}', this)">Audio only</button>
+              <button class="btn-secondary btn-small" onclick="quickPlayTestMp3('${dev.switch_id}')">Play MP3</button>
+              <button class="btn-secondary btn-small" onclick="quickPlayRadio('${dev.switch_id}')">Play Radio</button>
               <button class="btn-secondary btn-small" onclick="quickStopAudioOnly('${dev.switch_id}')">Stop audio</button>
+              <button class="btn-secondary btn-small" onclick="quickPlayVideo('${dev.switch_id}')">Centaur MPG</button>
+              <button class="btn-secondary btn-small" title="Configured test video URL" onclick="quickPlayConfiguredVideo('${dev.switch_id}')">Big Buck Bunny + Audio</button>
             </div>
             <div class="device-actions" style="margin-top: 6px; padding-top: 6px; border-top: none;">
               <button class="btn-secondary btn-small" onclick="probeUmp('${dev.switch_id}')">Probe</button>
@@ -1219,10 +1240,22 @@
       }
     }
 
-    async function quickPlayAudioOnly(switchId, button) {
-      const source = button.parentElement.querySelector('.audio-source-input').value.trim();
+    async function quickPlayTestMp3(switchId) {
+      try {
+        await fetchJson(`${API_BASE}/switch/${encodeURIComponent(switchId)}/audio/test-mp3`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
+        showAlert('Bundled MP3 stream started', 'success');
+      } catch (err) {
+        // error already handled in fetchJson
+      }
+    }
+
+    async function quickPlayRadio(switchId) {
+      const source = document.getElementById('radioStreamUrl').value.trim();
       if (!source) {
-        showAlert('Enter an audio stream URL or file path', 'error');
+        showAlert('Configure a radio stream URL in the Media tab', 'error');
         return;
       }
       try {
@@ -1230,7 +1263,7 @@
           method: 'POST',
           body: JSON.stringify({ source }),
         });
-        showAlert('Audio-only stream started', 'success');
+        showAlert('Radio stream started', 'success');
       } catch (err) {
         // error already handled in fetchJson
       }
@@ -1260,12 +1293,17 @@
       }
     }
 
-    async function quickPlayWikimediaVideo(switchId) {
+    async function quickPlayConfiguredVideo(switchId) {
+      const source = document.getElementById('videoTestUrl').value.trim();
+      if (!source) {
+        showAlert('Configure a test video URL in the Media tab', 'error');
+        return;
+      }
       try {
         await fetchJson(`${API_BASE}/display/video/${encodeURIComponent(switchId)}`, {
           method: 'POST',
           body: JSON.stringify({
-            source: 'https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm',
+            source,
             loop: true,
             audio: true,
             realtime: true,
@@ -1393,6 +1431,10 @@
         document.getElementById('modeHaEvents').checked = Boolean(config.mode.ha_events);
         document.getElementById('modeMqtt').checked = Boolean(config.mode.mqtt);
         document.getElementById('modeMqttDiscovery').checked = Boolean(config.mode.mqtt_discovery);
+        if (!mediaSourcesDirty) {
+          document.getElementById('radioStreamUrl').value = config.media_sources?.radio_url || '';
+          document.getElementById('videoTestUrl').value = config.media_sources?.video_url || '';
+        }
         status.innerHTML = data.enabled
           ? `<strong>Broker:</strong> ${escapeHtml(data.broker || 'configured')}<br>` +
             `<strong>Base topic:</strong> ${escapeHtml(data.base_topic || 'ulux')}<br>` +
@@ -1402,6 +1444,34 @@
         status.textContent = `MQTT status unavailable: ${err.message}`;
       }
     }
+
+    let mediaSourcesDirty = false;
+    ['radioStreamUrl', 'videoTestUrl'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', () => {
+        mediaSourcesDirty = true;
+      });
+    });
+
+    document.getElementById('mediaSourcesSaveBtn').addEventListener('click', async () => {
+      const alert = document.getElementById('mediaSourcesAlert');
+      try {
+        const result = await fetchJson(`${API_BASE}/config/media-sources`, {
+          method: 'POST',
+          body: JSON.stringify({
+            radio_url: document.getElementById('radioStreamUrl').value.trim(),
+            video_url: document.getElementById('videoTestUrl').value.trim(),
+          }),
+        });
+        document.getElementById('radioStreamUrl').value = result.media_sources.radio_url;
+        document.getElementById('videoTestUrl').value = result.media_sources.video_url;
+        mediaSourcesDirty = false;
+        alert.textContent = 'Media source URLs saved.';
+        alert.className = 'alert success';
+      } catch (err) {
+        alert.textContent = err.message;
+        alert.className = 'alert error';
+      }
+    });
 
     document.getElementById('mqttApplyBtn').addEventListener('click', async () => {
       const alert = document.getElementById('mqttAlert');

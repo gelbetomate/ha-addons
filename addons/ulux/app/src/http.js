@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { createStreamManager } = require('./ump/videoStream');
 const { createVideoStreamer, defaultVideoPath } = require('./fileVideo');
-const { createAudioStreamer } = require('./audioStreamer');
+const { createAudioStreamer, defaultAudioPath } = require('./audioStreamer');
 const {
   buildTelegramForDevice,
   buildRequestMessage,
@@ -30,6 +30,21 @@ const {
   buildIdInitMessage,
 } = require('./ump/builder');
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function normalizeHttpUrl(value) {
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Create the bridge HTTP API server.
  *
@@ -45,6 +60,13 @@ const {
  *
  *   GET /api/registry/devices
  *     Response 200: { "devices": [...] }
+ *
+ *   GET /api/config
+ *     Response 200: runtime bridge settings, including media source URLs
+ *
+ *   POST /api/config/media-sources
+ *     Body (JSON): { "radio_url": "https://...", "video_url": "https://..." }
+ *     Response 200: { "ok": true, "media_sources": {...} }
  *
  *   GET /api/registry/devices/:switchId
  *     Response 200: { "device": {...} }
@@ -160,6 +182,17 @@ function createApiServer({
     udpSend,
     log,
   });
+  function startAudioOnlyStream(switchId, target, source, options = {}) {
+    stopDisplayStreams(switchId);
+    audioOnlyStreamer.start(switchId, {
+      source,
+      remoteHost: target.ip,
+      remotePort: target.port || config.listen_port || 34988,
+      deviceId: target.ump_device_id || 0x5d,
+      frameVersion: target.ump_frame_version || 0x0232,
+      ...options,
+    });
+  }
   const audioWebSocket = new WebSocket.Server({ noServer: true });
 
   audioWebSocket.on('connection', (ws, request, context) => {
@@ -387,11 +420,36 @@ function createApiServer({
           password_configured: Boolean(config.mqtt?.password),
           base_topic: config.mqtt?.base_topic || 'ulux',
         },
+        media_sources: {
+          radio_url: config.media_sources?.radio_url || '',
+          video_url: config.media_sources?.video_url || '',
+        },
         ha: {
           connected: Boolean(haClient?.getStatus?.().connected),
           ws_url: config.ha?.ws_url || '',
         },
       });
+    }
+
+    // --- POST /api/config/media-sources ---
+    if (method === 'POST' && pathname === '/api/config/media-sources') {
+      const body = await readJsonBody(req).catch(() => null);
+      const radioUrl = normalizeHttpUrl(body?.radio_url);
+      const videoUrl = normalizeHttpUrl(body?.video_url);
+      if (!radioUrl || !videoUrl) {
+        return respond(res, 400, { error: 'Radio and video sources must be valid HTTP or HTTPS URLs' });
+      }
+
+      config.media_sources = { radio_url: radioUrl, video_url: videoUrl };
+      try {
+        await persistConfig?.();
+      } catch (err) {
+        log.error(`Failed to persist media source settings: ${err.message}`);
+        return respond(res, 500, {
+          error: `Media source settings applied but could not be persisted: ${err.message}`,
+        });
+      }
+      return respond(res, 200, { ok: true, media_sources: config.media_sources });
     }
 
     // --- POST /api/config ---
@@ -824,6 +882,17 @@ function createApiServer({
       return respond(res, 400, { error: 'Missing edit_value, real_values, or value' });
     }
 
+    // --- POST /api/switch/:switchId/audio/test-mp3 ---
+    const audioTestMp3Match = pathname.match(/^\/api\/switch\/([^/]+)\/audio\/test-mp3$/);
+    if (method === 'POST' && audioTestMp3Match) {
+      const switchId = decodeURIComponent(audioTestMp3Match[1]);
+      const target = getSwitchTarget(switchId);
+      if (!target) return respond(res, 404, { error: `Device not found: ${switchId}` });
+      if (!audioTransport) return respond(res, 503, { error: 'Audio transport is unavailable' });
+      startAudioOnlyStream(switchId, target, defaultAudioPath());
+      return respond(res, 202, { ok: true, switch_id: switchId });
+    }
+
     // --- POST /api/switch/:switchId/audio/stream ---
     const audioStreamMatch = pathname.match(/^\/api\/switch\/([^/]+)\/audio\/stream$/);
     if (method === 'POST' && audioStreamMatch) {
@@ -837,13 +906,7 @@ function createApiServer({
         return respond(res, 400, { error: 'Missing audio source URL or file path' });
       }
 
-      stopDisplayStreams(switchId);
-      audioOnlyStreamer.start(switchId, {
-        source,
-        remoteHost: target.ip,
-        remotePort: target.port || config.listen_port || 34988,
-        deviceId: target.ump_device_id || 0x5d,
-        frameVersion: target.ump_frame_version || 0x0232,
+      startAudioOnlyStream(switchId, target, source, {
         volume: body.volume,
         realtime: body.realtime === true,
       });
@@ -1231,9 +1294,6 @@ function createApiServer({
 
         log.info(`HTTP API: streamed image to switch "${switchId}" (${sw.ip}:${remotePort})`);
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
         return respond(res, 200, { ok: true });
       } catch (err) {
         log.error(`HTTP API: image stream failed for switch "${switchId}": ${err.message}`);

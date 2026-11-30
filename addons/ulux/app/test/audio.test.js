@@ -2,12 +2,17 @@
 
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
 const test = require('node:test');
 const { PassThrough, Readable } = require('node:stream');
 const { buildUmpAudioDatagram } = require('../src/audio');
-const { createAudioStreamer } = require('../src/audioStreamer');
+const { createAudioStreamer, defaultAudioPath } = require('../src/audioStreamer');
 const { buildAudioPlayRemoteMessage } = require('../src/ump/builder');
 const { MessageIds } = require('../src/ump/messageIds');
+
+test('bundles a non-empty MP3 test source', () => {
+  assert.ok(fs.statSync(defaultAudioPath()).size > 0);
+});
 
 test('remote audio keeps the video page visible at audible volume', () => {
   const message = buildAudioPlayRemoteMessage();

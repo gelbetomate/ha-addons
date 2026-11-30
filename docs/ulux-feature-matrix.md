@@ -22,7 +22,7 @@ dafuer.
 | u::lux-Funktion | Bedeutung | UMP-/Bridge-Stand | HA-Stand |
 |---|---|---|---|
 | `ULUX.key` | Tastenereignis `hit`, `make`, `break` | `ID_EVENT (0x51)` mit Press/Release vorhanden | Key 1-4 Binary Sensor und `ulux_key`; Long-Press-Klassifizierung fehlt |
-| `ULUX.sound` | Lokalen Sound abspielen | `ID_AUDIO_PLAYLOCAL (0x98)` V2.32 | `media_player`/Bridge-Chime vorhanden |
+| `ULUX.sound` | Lokalen Sound und Remote-Audio abspielen | `ID_AUDIO_PLAYLOCAL (0x98)` V2.32; `AudioPlayRemote`-Stream experimentell | `media_player` unterstützt lokale Sounds und direkte HTTP(S)-Audioquellen; Wiedergabe am Gerät noch zu bestätigen |
 | `ULUX.screensaver` | Wake/Standby | `ID_ACTIVATE (0x2D)` vorhanden | Active-Switch vorhanden |
 | `ULUX.page` | Physische Seite auswählen | `ID_PAGEINDEX (0x2E)` funktioniert mit V2.32 | Bridge UI und Next/Previous-Fallback vorhanden |
 | `ULUX.led` | LED-Farbe und Blinkmodus setzen | `ID_LED (0x44)`: Farbe Bits 0-2, Blinkwert Bits 4-6, Override Bit 7 | Service/API vorhanden; Status liefert Namen und Rohwerte |

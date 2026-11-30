@@ -66,15 +66,21 @@ Bridge sendet sie an den u::lux-Controlport `35004`.
 
 ## Umsetzungsstand
 
-### Erledigt: erster Media-Player-Schnitt
+### Erledigt: Media-Player-Ausgabe
 
 Die Integration stellt jetzt pro u::lux eine `media_player`-Entitaet bereit. Sie nutzt die vorhandenen Bridge-Endpunkte fuer:
 
 - `sound://<index>` zur Wiedergabe eines lokal im u::lux gespeicherten Sounds.
+- Direkte HTTP(S)-Audioquellen ueber `AudioPlayRemote`; die Bridge uebernimmt
+  das FFmpeg-Decoding und den UMP/UDP-Transport.
 - Stop der normalen Audiowiedergabe.
 - Master-Lautstaerke von 0 bis 100 Prozent.
 
-Beliebige URLs, `AudioPlayRemote`, Mikrofonaufnahme und Video werden in diesem ersten Schritt absichtlich abgelehnt. Dadurch wird kein unbestaetigtes UMP-Payloadformat als funktionierend dargestellt.
+HA-interne `media-source://`-IDs, Pause/Resume, Wiedergabestatus-Rueckmeldung
+und native Video-Mediensteuerung sind noch nicht angebunden. Die Remote-Audio-
+Wiedergabe ist experimentell und muss auf dem echten u::lux bestaetigt werden.
+Die Bridge bleibt aktuell der UMP-Sender; HA waehlt die Quelle und steuert den
+Stream ueber die Integration.
 
 ### Erledigt: selektives GeekMagic-Update und u::lux-Seitenstream
 
@@ -149,7 +155,8 @@ Vor produktiver Audio-/Mikrofonimplementierung werden widerspruechliche Audio-ID
 
 ### Phase 3: `media_player`
 
-- `play_media` fuer lokale Sounds und bestaetigte Remote-Audioquellen.
+- [x] `play_media` fuer lokale Sounds und direkte HTTP(S)-Audioquellen.
+- [ ] HA-`media-source://`-Quellen aufloesen und sicher an die Bridge weitergeben.
 - Videoquelle ueber Bridge dekodieren und in UMP-Frames umwandeln.
 - Status, Fehler, Lautstaerke und Seitenbindung abbilden.
 
@@ -159,6 +166,7 @@ Vor produktiver Audio-/Mikrofonimplementierung werden widerspruechliche Audio-ID
 - [ ] `KeyAction` erst nach bestaetigtem Payload als alternativen Trigger ergaenzen.
 - [x] `ControlMessage` auf UDP `35004` fuer Mikrofonziel, Aktivierung und Empfindlichkeit senden.
 - [x] Normalisierte Audioframes ueber einen bidirektionalen Bridge-WebSocket bereitstellen.
+- [ ] u::lux-Mikrofon als native HA-`assist_satellite`-Entitaet bereitstellen.
 - `assist_satellite` an die HA-Assist-Pipeline anbinden.
 - Audioantwort ueber UDP `35000` ausgeben und vorher per UMP auf UDP `35004` freischalten.
 - Aufnahme nach Abschluss, Timeout oder Stop-Taste sicher beenden.

@@ -1,5 +1,11 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.190
+
+- Add configurable radio and test-video URLs to the bridge UI.
+- Add bundled MP3 and radio playback buttons for registered devices.
+- Allow the HA media player to stream direct HTTP(S) audio sources through the bridge.
+
 ## 0.5.189
 
 - Add an independent audio-only UMP stream endpoint and playback controls to the

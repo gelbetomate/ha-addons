@@ -494,10 +494,17 @@ the audio transport is available, the bridge sends UMP `AudioPlayRemote` first
 and then raw 22.05 kHz mono PCM frames (882 bytes every 20 ms) through UDP
 35000. Set `"audio": false` to disable that.
 
-For audio without video, enter an audio URL or an add-on-accessible file path in
-the device registry's **Audio only** field and start or stop it there. No
-additional u::lux configuration is required. The same operation is available
-through the HTTP API:
+The device registry has separate **Play MP3**, **Play Radio**, and **Stop audio**
+buttons. The MP3 test clip is bundled in the add-on. Configure the radio URL
+and test-video URL in the **Media** tab; saved URLs persist in the add-on
+options. The video button uses the configured URL instead of a fixed Wikimedia
+address. No extra u::lux settings are required.
+
+The HA `media_player` also accepts direct HTTP(S) audio URLs. For a finite
+remote file, set `extra: { realtime: true }` in the `media_player.play_media`
+action; live radio URLs use the default unpaced input.
+
+Arbitrary audio URLs can also be played through the HTTP API:
 
 ```bash
 curl -X POST http://BRIDGE:8099/api/switch/SWITCH_ID/audio/stream \
@@ -509,9 +516,9 @@ curl -X POST http://BRIDGE:8099/api/switch/SWITCH_ID/audio/stop \
   -d '{}'
 ```
 
-Local files must be available inside the add-on container and are paced to
-their playback duration. Live URLs are read in real time; for a finite remote
-file, pass `"realtime": true` in the API request to pace playback.
+Local audio files must be available inside the add-on container and are paced
+to their playback duration. Live URLs are read in real time; for a finite
+remote file, pass `"realtime": true` in the API request to pace playback.
 
 The **Big Buck Bunny + Audio** button streams the [Wikimedia Commons source
 file](https://commons.wikimedia.org/wiki/File:Big_buck_bunny_720p_5mb.webm)

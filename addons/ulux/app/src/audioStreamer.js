@@ -111,6 +111,10 @@ function resolveAudioSource(source) {
   return resolvedPath;
 }
 
+function defaultAudioPath() {
+  return path.join(__dirname, '..', 'assets', 'taureon-clip_04_intro-448.mp3');
+}
+
 async function runAudio(state, {
   audioTransport,
   audioPort,
@@ -205,4 +209,4 @@ async function runAudio(state, {
   }
 }
 
-module.exports = { createAudioStreamer };
+module.exports = { createAudioStreamer, defaultAudioPath };

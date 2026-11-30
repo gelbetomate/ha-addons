@@ -70,6 +70,14 @@ Physical key edges remain available as `ulux_key`. In addition, the bridge
 fires `ulux_key_action` with `hit`, `make`, or `break` and
 `press_duration_ms`.
 
+The `media_player` entity accepts `sound://<index>` for sounds stored on the
+switch and direct HTTP(S) audio URLs. For a finite remote audio file, set
+`extra: { realtime: true }` in the `media_player.play_media` action so the
+bridge paces FFmpeg input; live radio URLs default to unpaced input. The bridge
+fetches and transmits the selected source. HA `media-source://` IDs and actual
+playback status feedback are not yet supported, and remote audio playback still
+needs confirmation on the physical u::lux.
+
 ## Installation
 
 See the [integration changelog](CHANGELOG.md) for version history.

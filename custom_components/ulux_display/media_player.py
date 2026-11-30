@@ -1,4 +1,4 @@
-"""Media player platform for verified u::lux audio playback."""
+"""Media player platform for u::lux local and remote audio playback."""
 
 from __future__ import annotations
 
@@ -82,26 +82,37 @@ class UluxDisplayMediaPlayer(UluxDisplayEntity, MediaPlayerEntity):
         media_id: str,
         **kwargs: Any,
     ) -> None:
-        """Play a sound stored in the u::lux flash memory.
+        """Play a local sound or stream a direct HTTP(S) audio URL."""
+        if media_id.startswith("sound://"):
+            try:
+                sound_index = int(media_id.removeprefix("sound://"))
+            except ValueError as err:
+                raise ValueError("The sound index must be an integer") from err
+            if sound_index < 1:
+                raise ValueError("The sound index must be greater than zero")
 
-        The sound:// scheme is deliberately narrow until AudioPlayRemote is
-        validated against a captured payload and timing contract.
-        """
-        del media_type, kwargs
-        if not media_id.startswith("sound://"):
-            raise ValueError("Only sound://<index> media is currently supported")
+            await self.coordinator.device.play_local_sound(
+                sound_index=sound_index,
+                volume=round(self._volume * 100),
+            )
+        elif media_id.startswith(("http://", "https://")):
+            extra = kwargs.get("extra")
+            realtime = False
+            if isinstance(extra, dict) and "realtime" in extra:
+                if not isinstance(extra["realtime"], bool):
+                    raise ValueError("The extra realtime option must be a boolean")
+                realtime = extra["realtime"]
+            await self.coordinator.device.play_audio_stream(
+                media_id,
+                volume=round(self._volume * 100),
+                realtime=realtime,
+            )
+            self._attr_media_content_type = media_type or MediaType.MUSIC
+        else:
+            raise ValueError(
+                "Media ID must be sound://<index> or a direct HTTP(S) audio URL"
+            )
 
-        try:
-            sound_index = int(media_id.removeprefix("sound://"))
-        except ValueError as err:
-            raise ValueError("The sound index must be an integer") from err
-        if sound_index < 1:
-            raise ValueError("The sound index must be greater than zero")
-
-        await self.coordinator.device.play_local_sound(
-            sound_index=sound_index,
-            volume=round(self._volume * 100),
-        )
         self._state = MediaPlayerState.PLAYING
         self._attr_media_content_id = media_id
         self.async_write_ha_state()

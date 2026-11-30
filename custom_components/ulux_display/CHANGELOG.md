@@ -1,5 +1,9 @@
 # u::lux Display HACS Integration Changelog
 
+## 0.2.51
+
+- Allow the media player to stream direct HTTP(S) audio URLs through the bridge.
+
 ## 0.2.50
 
 - Add a Devices-panel button for the bundled Centaur MPG video stream.

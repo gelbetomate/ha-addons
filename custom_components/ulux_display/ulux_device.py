@@ -189,6 +189,23 @@ class UluxDevice:
             {"sound_index": sound_index, "volume": volume},
         )
 
+    async def play_audio_stream(
+        self,
+        source: str,
+        *,
+        volume: int = 100,
+        realtime: bool = False,
+    ) -> None:
+        """Stream an HTTP(S) audio source to the u::lux through the bridge."""
+        await self._post_json(
+            f"/api/switch/{self.switch_id}/audio/stream",
+            {
+                "source": source,
+                "volume": max(0, min(100, volume)),
+                "realtime": realtime,
+            },
+        )
+
     async def stop_audio(self) -> None:
         """Stop normal audio playback on the u::lux."""
         await self._post_json(f"/api/switch/{self.switch_id}/audio/stop", {})

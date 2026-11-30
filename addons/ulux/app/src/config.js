@@ -13,6 +13,10 @@ const DEFAULTS = {
   audio_host: '0.0.0.0',
   audio_port: 35000,
   audio_control_port: 35004,
+  media_sources: {
+    radio_url: 'https://stream.technolovers.fm/house',
+    video_url: 'https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm',
+  },
   audio_target_ip: '',
   audio_jitter_depth: 3,
   sensor_poll_interval_ms: 60000,
@@ -167,6 +171,10 @@ async function persistRuntimeOptions(config) {
     username: config.mqtt?.username || '',
     password: config.mqtt?.password || '',
     base_topic: config.mqtt?.base_topic || 'ulux',
+  };
+  options.media_sources = {
+    radio_url: config.media_sources?.radio_url || '',
+    video_url: config.media_sources?.video_url || '',
   };
 
   const temporaryPath = `${OPTIONS_PATH}.tmp`;
