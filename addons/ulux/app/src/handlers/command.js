@@ -37,6 +37,8 @@ const DISPLAY_VIDEO_COMMAND = 'display/video';
  *   <base_topic>/<switch_id>/cmd/audio/play
  *   <base_topic>/<switch_id>/cmd/audio/stop
  *   <base_topic>/<switch_id>/cmd/audio/volume
+ *   <base_topic>/<switch_id>/cmd/audio/record/start
+ *   <base_topic>/<switch_id>/cmd/audio/record/stop
  *   <base_topic>/<switch_id>/cmd/raw
  */
 async function handleCommandMessage(cmd, {
@@ -45,6 +47,7 @@ async function handleCommandMessage(cmd, {
   discoveryRegistry,
   videoStreamer,
   streamManager,
+  assistSession,
   log,
 }) {
   if (!cmd || !cmd.command) return;
@@ -324,6 +327,24 @@ async function handleCommandMessage(cmd, {
       );
       udpSend(sw.ip, remotePort, telegram);
       log.info(`MQTT: Sent AudioVolume (${volume}%) to ${sw.ip}:${remotePort}`);
+      break;
+    }
+
+    case 'audio/record/start': {
+      if (!assistSession?.startSwitch(cmd.switchId)) {
+        log.warning(`MQTT: unable to start UMP microphone recording for ${cmd.switchId}`);
+        return;
+      }
+      log.info(`MQTT: started UMP microphone recording for ${cmd.switchId}`);
+      break;
+    }
+
+    case 'audio/record/stop': {
+      if (!assistSession?.stopSwitch(cmd.switchId)) {
+        log.warning(`MQTT: no active UMP microphone recording for ${cmd.switchId}`);
+        return;
+      }
+      log.info(`MQTT: stopped UMP microphone recording for ${cmd.switchId}`);
       break;
     }
 

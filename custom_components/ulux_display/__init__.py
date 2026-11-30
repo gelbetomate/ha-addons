@@ -241,9 +241,10 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 if not isinstance(coordinator, UluxDisplayCoordinator):
                     continue
                 await coordinator.device.configure_audio(
-                    target_ip=call.data["target_ip"],
+                    target_ip=call.data.get("target_ip", ""),
                     mic_on=call.data.get("mic_on", False),
-                    mic_gain=call.data.get("mic_gain", 0),
+                    mic_gain=call.data.get("mic_gain"),
+                    mic_high_sensitivity=call.data.get("mic_high_sensitivity"),
                     speaker_on=call.data.get("speaker_on", True),
                     speaker_volume=call.data.get("speaker_volume", 100),
                     target_port=call.data.get("target_port", 35000),

@@ -29,7 +29,6 @@ const { MessageIds } = require('./messageIds');
 const FRAME_ID_MESSAGE = 0x8601;
 const FRAME_ID_VIDEO = 0x8602;
 const FRAME_VERSION = 0x0201;
-const AUDIO_CONTROL_HEADER = Buffer.from('ULUX', 'ascii');
 
 // Per-module outbound packet counter; wraps at 0xFFFF.
 let _packetId = 0;
@@ -426,6 +425,65 @@ function buildAudioStopMessage({ stopNormal = true, stopAlarm = false } = {}) {
 }
 
 /**
+ * Build an ID-AudioRecord message (MessageID=0x9A, 32 bytes).
+ *
+ * @param {object} opts
+ * @param {number} opts.microphoneSecurityId - Project-specific microphone ID
+ * @param {string} opts.targetIp - IPv4 address receiving recorded audio
+ * @param {number} [opts.sequenceId=1] - Audio stream identifier
+ * @param {boolean} [opts.highSensitivity=false]
+ * @param {number} [opts.bytesPerFrame=882]
+ * @param {number} [opts.delayBetweenFrames=20000]
+ * @param {number[]} [opts.amsNetId=[255,255,255,255,1,1]]
+ * @returns {Buffer} 32-byte message buffer
+ */
+function buildAudioRecordMessage({
+  microphoneSecurityId,
+  targetIp,
+  sequenceId = 1,
+  highSensitivity = false,
+  bytesPerFrame = 882,
+  delayBetweenFrames = 20000,
+  amsNetId = [255, 255, 255, 255, 1, 1],
+} = {}) {
+  if (!Number.isInteger(microphoneSecurityId) ||
+      microphoneSecurityId < 0 || microphoneSecurityId > 0xFFFFFFFF) {
+    throw new RangeError('microphoneSecurityId must be a 32-bit unsigned integer');
+  }
+  if (!Number.isInteger(sequenceId) || sequenceId < 0 || sequenceId > 0xFFFF) {
+    throw new RangeError('AudioRecord sequenceId must be a 16-bit unsigned integer');
+  }
+  if (!Number.isInteger(bytesPerFrame) || bytesPerFrame < 1 || bytesPerFrame > 0xFFFF) {
+    throw new RangeError('AudioRecord bytesPerFrame must be a 16-bit unsigned integer');
+  }
+  if (!Number.isInteger(delayBetweenFrames) ||
+      delayBetweenFrames < 0 || delayBetweenFrames > 0xFFFFFFFF) {
+    throw new RangeError('AudioRecord delayBetweenFrames must be a 32-bit unsigned integer');
+  }
+  if (typeof highSensitivity !== 'boolean') {
+    throw new TypeError('highSensitivity must be a boolean');
+  }
+  if (!Array.isArray(amsNetId) || amsNetId.length !== 6 ||
+      amsNetId.some((value) => !Number.isInteger(value) || value < 0 || value > 0xFF)) {
+    throw new TypeError('amsNetId must contain six byte values');
+  }
+
+  const ipOctets = parseIPv4(targetIp, 'targetIp');
+  const buf = Buffer.alloc(32, 0);
+  buf.writeUInt8(0x20, 0);
+  buf.writeUInt8(MessageIds.AudioRecord, 1);
+  buf.writeUInt16LE(0, 2);
+  buf.writeUInt16LE(highSensitivity ? 0x40 : 0, 4);
+  buf.writeUInt16LE(sequenceId, 6);
+  buf.writeUInt16LE(bytesPerFrame, 8);
+  buf.writeUInt32LE(delayBetweenFrames, 12);
+  buf.writeUInt32LE(microphoneSecurityId, 16);
+  ipOctets.forEach((octet, index) => buf.writeUInt8(octet, 20 + index));
+  amsNetId.forEach((value, index) => buf.writeUInt8(value, 24 + index));
+  return buf;
+}
+
+/**
  * Build an ID-AudioPlayLocal message (MessageID=0x98, 16 bytes).
  *
  * @param {object} [opts]
@@ -483,8 +541,8 @@ function buildAudioPlayRemoteMessage({
   amsNetIp = '0.0.0.0',
   amsNetId = [0, 0],
 } = {}) {
-  const octets = parseIPv4(listenIp);
-  const amsOctets = parseIPv4(amsNetIp);
+  const octets = parseIPv4(listenIp, 'listenIp');
+  const amsOctets = parseIPv4(amsNetIp, 'amsNetIp');
   if (!Array.isArray(amsNetId) || amsNetId.length !== 2) {
     throw new TypeError('amsNetId must contain two bytes');
   }
@@ -505,61 +563,13 @@ function buildAudioPlayRemoteMessage({
   return buf;
 }
 
-function parseIPv4(value) {
-  if (typeof value !== 'string') throw new TypeError('listenIp must be an IPv4 address');
+function parseIPv4(value, fieldName = 'IPv4 address') {
+  if (typeof value !== 'string') throw new TypeError(`${fieldName} must be an IPv4 address`);
   const octets = value.split('.').map((part) => Number(part));
   if (octets.length !== 4 || octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
-    throw new TypeError(`Invalid IPv4 listenIp: ${value}`);
+    throw new TypeError(`Invalid IPv4 ${fieldName}: ${value}`);
   }
   return octets;
-}
-
-/**
- * Build the 16-byte ULUX audio control frame for UDP port 35004.
- *
- * The control frame is not a regular UMP telegram: its fields are network
- * byte order and its final byte is an XOR checksum over bytes 0..14.
- *
- * @param {object} opts
- * @param {string} opts.targetIp - IPv4 destination for the audio stream
- * @param {number} [opts.targetPort=35000]
- * @param {boolean} [opts.micOn=false]
- * @param {number} [opts.micGain=0]
- * @param {boolean} [opts.speakerOn=true]
- * @param {number} [opts.speakerVolume=100]
- * @returns {Buffer}
- */
-function buildAudioControlMessage({
-  targetIp,
-  targetPort = 35000,
-  micOn = false,
-  micGain = 0,
-  speakerOn = true,
-  speakerVolume = 100,
-} = {}) {
-  if (typeof targetIp !== 'string') {
-    throw new TypeError('targetIp must be an IPv4 address');
-  }
-
-  const octets = targetIp.split('.').map((part) => Number(part));
-  if (octets.length !== 4 || octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
-    throw new TypeError(`Invalid IPv4 targetIp: ${targetIp}`);
-  }
-
-  const buf = Buffer.alloc(16, 0);
-  AUDIO_CONTROL_HEADER.copy(buf, 0);
-  buf.writeUInt8(0x01, 4);
-  octets.forEach((octet, index) => buf.writeUInt8(octet, 5 + index));
-  buf.writeUInt16BE(clampByteRange(targetPort, 0, 65535), 9);
-  buf.writeUInt8(micOn ? 1 : 0, 11);
-  buf.writeUInt8(clampByteRange(micGain, 0, 100), 12);
-  buf.writeUInt8(speakerOn ? 1 : 0, 13);
-  buf.writeUInt8(clampByteRange(speakerVolume, 0, 100), 14);
-
-  let checksum = 0;
-  for (let index = 0; index < 15; index += 1) checksum ^= buf[index];
-  buf.writeUInt8(checksum, 15);
-  return buf;
 }
 
 function clampByteRange(value, min, max) {
@@ -721,9 +731,9 @@ module.exports = {
   buildTextMessage,
   buildAudioVolumeMessage,
   buildAudioStopMessage,
+  buildAudioRecordMessage,
   buildAudioPlayLocalMessage,
   buildAudioPlayRemoteMessage,
-  buildAudioControlMessage,
   buildRequestMessage,
   buildTemperatureRequest,
   buildHumidityRequest,

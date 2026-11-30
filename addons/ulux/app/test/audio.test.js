@@ -5,10 +5,17 @@ const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const test = require('node:test');
 const { PassThrough } = require('node:stream');
-const { buildUmpAudioDatagram } = require('../src/audio');
+const {
+  buildUmpAudioDatagram,
+  UMP_AUDIO_AMS_NET_ID,
+} = require('../src/audio');
 const { createAudioStreamer, defaultAudioPath } = require('../src/audioStreamer');
-const { buildAudioPlayRemoteMessage } = require('../src/ump/builder');
+const {
+  buildAudioPlayRemoteMessage,
+  buildAudioRecordMessage,
+} = require('../src/ump/builder');
 const { MessageIds } = require('../src/ump/messageIds');
+const { parseAudioDatagram } = require('../src/audioCodec');
 
 test('bundles a non-empty MP3 test source', () => {
   assert.ok(fs.statSync(defaultAudioPath()).size > 0);
@@ -27,13 +34,62 @@ test('remote audio keeps the video page visible at audible volume', () => {
   assert.equal(message.readUInt16LE(28), 0);
 });
 
-test('builds the experimental UMP audio datagram with the recorded AMSNetID', () => {
+test('builds the UMP audio datagram with the configured AMSNetID', () => {
   const payload = Buffer.alloc(882, 0x5A);
   const amsNetId = Buffer.from([255, 255, 255, 255, 1, 1]);
 
   const datagram = buildUmpAudioDatagram(payload, {
     sequenceId: 1,
     amsNetId,
+  });
+
+  test('builds AudioRecord with the configured security ID and reserved fields zeroed', () => {
+    const message = buildAudioRecordMessage({
+      microphoneSecurityId: 0x12345678,
+      targetIp: '192.0.2.25',
+      sequenceId: 3,
+      highSensitivity: true,
+    });
+
+    assert.equal(message.length, 32);
+    assert.equal(message.readUInt8(0), 32);
+    assert.equal(message.readUInt8(1), MessageIds.AudioRecord);
+    assert.equal(message.readUInt16LE(4), 0x40);
+    assert.equal(message.readUInt16LE(6), 3);
+    assert.equal(message.readUInt16LE(8), 882);
+    assert.equal(message.readUInt16LE(10), 0);
+    assert.equal(message.readUInt32LE(12), 20000);
+    assert.equal(message.readUInt32LE(16), 0x12345678);
+    assert.deepEqual(message.subarray(20, 24), Buffer.from([192, 0, 2, 25]));
+    assert.deepEqual(message.subarray(24, 30), UMP_AUDIO_AMS_NET_ID);
+    assert.equal(message.readUInt16LE(30), 0);
+  });
+
+  test('rejects invalid AudioRecord security IDs and target addresses', () => {
+    assert.throws(
+      () => buildAudioRecordMessage({ microphoneSecurityId: -1, targetIp: '192.0.2.25' }),
+      /32-bit unsigned integer/,
+    );
+    assert.throws(
+      () => buildAudioRecordMessage({ microphoneSecurityId: 1, targetIp: 'not-an-ip' }),
+      /Invalid IPv4 targetIp/,
+    );
+  });
+
+  test('decodes UMP audio frames without treating the stream ID as a packet sequence', () => {
+    const payload = Buffer.alloc(882, 0x33);
+    const datagram = buildUmpAudioDatagram(payload, {
+      sequenceId: 7,
+      amsNetId: UMP_AUDIO_AMS_NET_ID,
+    });
+
+    const frame = parseAudioDatagram(datagram);
+    assert.equal(frame.sequence, null);
+    assert.equal(frame.streamId, 7);
+    assert.deepEqual(frame.amsNetId, UMP_AUDIO_AMS_NET_ID);
+    assert.equal(frame.sampleRate, 22050);
+    assert.equal(frame.width, 2);
+    assert.deepEqual(frame.pcm, payload);
   });
 
   assert.equal(datagram.length, 890);

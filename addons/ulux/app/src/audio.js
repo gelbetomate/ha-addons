@@ -35,6 +35,7 @@ function createAudioTransport({
   host = '0.0.0.0',
   port = DEFAULT_AUDIO_PORT,
   switches = [],
+  getSwitchByIp,
   onPacket,
   onFrame,
   jitterDepth = 3,
@@ -49,7 +50,7 @@ function createAudioTransport({
   });
 
   socket.on('message', (data, rinfo) => {
-    const matchedSwitch = resolveSwitch(switches, rinfo.address);
+    const matchedSwitch = resolveSwitch(switches, rinfo.address, getSwitchByIp);
     log.debug(
       `Audio packet from ${rinfo.address}:${rinfo.port} ` +
       `(${data.length} bytes)`,
@@ -234,8 +235,8 @@ function buildUmpAudioDatagram(payload, { sequenceId, amsNetId } = {}) {
   return packet;
 }
 
-function resolveSwitch(switches, senderIp) {
-  return switches.find((sw) => sw.ip === senderIp) || {
+function resolveSwitch(switches, senderIp, getSwitchByIp) {
+  return switches.find((sw) => sw.ip === senderIp) || getSwitchByIp?.(senderIp) || {
     name: 'unknown',
     switch_id: null,
     ip: senderIp,

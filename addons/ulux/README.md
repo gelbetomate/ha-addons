@@ -16,7 +16,8 @@ is documented in the [MQTT workplan](../../docs/ulux-mqtt-workplan.md).
 
 - Home Assistant OS oder Home Assistant Supervised mit Supervisor-Zugriff.
 - Ein u::lux Switch IP im selben lokalen Netzwerk.
-- UDP `34984` (Discovery), `34988` (UMP), `35000` (Audio) und `35004` (Audio-Control) erreichbar.
+- UDP `34984` (Discovery), `34988` (UMP) und `35000` (Audio) sowie TCP
+  `10700` (Wyoming) erreichbar.
 
 ### Add-on installieren
 
@@ -43,7 +44,8 @@ listen_host: 0.0.0.0
 listen_port: 34988
 audio_host: 0.0.0.0
 audio_port: 35000
-audio_control_port: 35004
+audio_target_ip: 192.168.178.10
+assist_mic_high_sensitivity: true
 sensor_poll_interval_ms: 60000
 control_flags: 3204976671
 # Optional additional ControlFlags bit for local page-change events.
@@ -91,15 +93,19 @@ werden in Home Assistant über `ulux_sensor`, `ulux_event`, `ulux_key` und
 
 Die Bridge stellt Wyoming auf TCP-Port `10700` bereit. In Home Assistant über
 **Einstellungen → Geräte & Dienste → Integration hinzufügen → Wyoming Protocol**
-verbinden. Bei mehreren Geräten `wyoming_switch_id` setzen.
+verbinden. Bei mehreren Geräten `wyoming_switch_id` setzen. `audio_target_ip`
+muss die im Netzwerk erreichbare IP des HA-/Add-on-Hosts sein. Trage
+`assist_mic_security_id` zusätzlich in den Add-on-Optionen ein; sie muss exakt
+der im u::lux-Projekt konfigurierten MicrophoneSecurityID entsprechen.
+Wyoming verwendet 22.05-kHz-Mono-PCM und UMP
+`AudioRecord`/`AudioPlayRemote`.
 
 ## What It Does
 
 ### Core Responsibilities
 
 - **UMP UDP Listener** (port 34988): Listens for existing UMP device/control traffic
-- **Audio UDP Listener** (port 35000 / `0x88A4`): Receives and sends raw audio datagrams
-- **Audio Control Port** (port 35004 / `0x88AC`): Reserved for UMP microphone/speaker configuration
+- **Audio UDP Listener** (port 35000 / `0x88A4`): Receives UMP microphone frames and sends UMP audio datagrams
 - **Active Discovery** (port 34984): Broadcasts discovery requests and collects u::lux responses
 - **Device Discovery**: Observes UDP traffic, extracts device info (MAC, IP, port, name)
 - **Persistent Registry** (`/data/registry.json`): Maintains canonical device list that survives restarts
@@ -108,9 +114,11 @@ verbinden. Bei mehreren Geräten `wyoming_switch_id` setzen.
 - **HTTP API** (`/api/registry/*`): REST endpoints for device CRUD
 - **MQTT Integration**: Optional MQTT topics for device management
 
-The Home Assistant integration can send the verified 16-byte audio control
-frame through `ulux_display.configure_audio`. Raw audio payload decoding and
-encoding remain separate from this control path.
+`ulux_display.configure_audio` sends UMP `AudioRecord`/`AudioStop` and
+`AudioVolume` messages over UDP `34988`. The recording target IP is carried in
+`AudioRecord`; the destination UDP port is the add-on's `audio_port`. UMP
+`AudioStop` stops normal playback and recording. The previous experimental
+16-byte control frame on UDP `35004` is no longer used.
 
 Audio WebSocket endpoint for the normalized PCM bridge:
 
@@ -120,12 +128,17 @@ ws://<bridge>:8099/api/audio/ws/<switch_id>?mode=send
 ws://<bridge>:8099/api/audio/ws/<switch_id>?mode=duplex
 ```
 
-`receive` sends JSON frame metadata followed by binary PCM payloads. `send`
-accepts binary 16-bit PCM frames and packetizes them at 20 ms intervals.
+`receive` starts UMP `AudioRecord` and sends matching microphone frames as JSON
+metadata plus binary 22.05-kHz mono PCM payloads. `send` accepts binary
+22.05-kHz mono PCM, starts UMP `AudioPlayRemote` on the first frame, and sends
+882-byte UMP audio packets every 20 ms. Receive mode requires
+`audio_target_ip` and `assist_mic_security_id`.
 
-The audio transport is intentionally separate from the UMP listener. The bridge
-accepts the documented raw PCM/A-Law frame variants, applies sequence-aware
-jitter buffering, and emits paced PCM frames for the next Assist/Wyoming layer.
+The audio transport is intentionally separate from the UMP control listener.
+It decodes UMP audio datagrams (8-byte stream/AMSNetID header plus 882 bytes of
+22.05-kHz mono PCM) as well as the older raw/generic frame formats. Wyoming
+forwards only UMP microphone stream ID `1`; speaker output uses the matching
+UMP stream ID and 20-ms packet pacing.
 
 ### What It Does NOT Do
 

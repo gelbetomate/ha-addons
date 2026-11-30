@@ -57,7 +57,7 @@ notify:
 
 configure_audio:
   name: Configure audio
-  description: Configure the u::lux microphone and speaker audio transport.
+  description: Configure UMP microphone recording and speaker volume. AudioStop also stops normal playback.
   fields:
     device_id:
       name: Device
@@ -68,13 +68,13 @@ configure_audio:
           integration: ulux_display
     target_ip:
       name: Audio target IP
-      description: IPv4 address that receives microphone packets.
-      required: true
+      description: IPv4 address receiving microphone packets; defaults to the add-on audio_target_ip.
+      required: false
       selector:
         text:
     target_port:
       name: Audio target port
-      description: UDP port for raw audio packets.
+      description: Must match the add-on audio_port; AudioRecord does not carry a port.
       required: false
       default: 35000
       selector:
@@ -88,15 +88,12 @@ configure_audio:
       default: false
       selector:
         boolean:
-    mic_gain:
-      name: Microphone gain
+    mic_high_sensitivity:
+      name: Microphone high sensitivity
+      description: Use the highest microphone sensitivity supported by UMP.
       required: false
-      default: 0
       selector:
-        number:
-          min: 0
-          max: 100
-          mode: slider
+        boolean:
     speaker_on:
       name: Speaker active
       required: false

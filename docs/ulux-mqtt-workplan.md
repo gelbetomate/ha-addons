@@ -62,6 +62,8 @@ ulux/<switch_id>/cmd/value
 ulux/<switch_id>/cmd/audio/play
 ulux/<switch_id>/cmd/audio/stop
 ulux/<switch_id>/cmd/audio/volume
+ulux/<switch_id>/cmd/audio/record/start
+ulux/<switch_id>/cmd/audio/record/stop
 ulux/<switch_id>/cmd/video/start
 ulux/<switch_id>/cmd/video/stop
 ulux/<switch_id>/cmd/raw
@@ -70,6 +72,11 @@ ulux/<switch_id>/cmd/raw
 Die Payloads sollen den HA-Serviceparametern entsprechen. Damit kann Node-RED
 dieselben Operationen verwenden wie Home Assistant, ohne UMP-Pakete selbst
 bauen zu muessen.
+
+Die Aufnahmebefehle starten beziehungsweise beenden die UMP-Mikrofonaufnahme
+fuer den konfigurierten Wyoming-Satelliten. Sie benoetigen die Add-on-Optionen
+`audio_target_ip` und `assist_mic_security_id`; `AudioStop` beendet zugleich
+normale Wiedergabe.
 
 Beispiel LED:
 
@@ -240,7 +247,7 @@ Voraussetzungen:
 - Docker Compose.
 - `network_mode: host` muss erhalten bleiben.
 - UDP `34984` fuer Discovery und `34988` fuer UMP muessen erreichbar sein.
-- Fuer Audio zusaetzlich UDP `35000` und `35004`.
+- Fuer Audio zusaetzlich UDP `35000`; fuer Wyoming-Assist TCP `10700`.
 - Fuer MQTT muss der Broker vom Container aus erreichbar sein.
 
 Logs:

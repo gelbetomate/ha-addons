@@ -294,12 +294,19 @@ streaming from the switch. It is not a readable/requestable value.
 | 5-0 | Reserved | Unused; set to `0` |
 
 For recording, `IPAddress` is where the switch sends audio. Setting it to
-`255.255.255.255` broadcasts the audio to all participants. The
+`255.255.255.255` broadcasts the audio to all participants. The bridge sends
+the configured `audio_target_ip`; incoming packets are received on the add-on's
+`audio_port` (default UDP `35000`). The
 `MicrophoneSecurityID` is a required project-specific value intended to prevent
 unauthorized microphone use; a non-matching value prevents recording from
-starting. The supplied pages do not define how recording is stopped, nor do
-they show a captured recording datagram; do not infer a stop command or wire
-format from these tables alone.
+starting. `RecordFilter` is not implemented and remains clear. The matching
+`SequenceID` and six-byte AMSNetID are retained in the audio datagram header.
+
+The tested V2.32 `AudioStop` (`0x92`) message stops normal audio output or
+recording when `StopNormal` (bit 0) is set. The bridge sends it on PTT release,
+Wyoming disconnect/pause, and shutdown. It therefore stops both normal
+playback and microphone recording; the protocol does not provide a separate
+stop-recording control in the supplied pages.
 
 #### Protocol-tool examples and bridge status
 
@@ -331,10 +338,11 @@ empty AMSNetID does not filter that stream. The precise byte order of the
 audio-datagram header is not shown in these pages, and the examples do not
 include a captured UDP audio-data packet.
 
-The Assist capture path is not yet equivalent to `ID_AUDIORECORD`: it currently
-uses a separate 16-byte `ULUX` control frame. A compliant UMP recording path
-must send `0x9A` with the configured project MicrophoneSecurityID and target
-address, parse the returned audio datagrams, and establish the stop behavior.
+The bridge's Assist capture path sends `ID_AUDIORECORD` (`0x9A`) with the
+configured project MicrophoneSecurityID, target IP, stream ID `1`, and 882-byte
+frames. It parses the 8-byte stream/AMSNetID header plus 882-byte PCM payload
+and uses `AudioStop` for termination. The experimental 16-byte `ULUX` control
+frame and UDP port `35004` have been removed from the bridge path.
 
 `AudioPlayRemote` defaults to volume 100, with the Alarm flag clear; the UMP
 spec allows volume changes during playback through `AudioVolume` or the
@@ -646,11 +654,12 @@ The bridge implements the complete standard u::Lux Message Protocol (UMP v2.43) 
 | 116 | `0x74` | `IN2` | Switch -> Host | Binary hardware input states (2 digital inputs) |
 | 117 | `0x75` | `VOC` | Switch -> Host | Volatile Organic Compounds sensor reading (ppb/ppm) |
 | 145 | `0x91` | `AudioVolume` | Host -> Switch | Tested V2.32 mapping: set master audio volume (0..100) |
-| 146 | `0x92` | `AudioStop` | Host -> Switch | Tested V2.32 mapping: immediately stop currently playing audio |
+| 146 | `0x92` | `AudioStop` | Host -> Switch | Tested V2.32 mapping: stop normal audio output/recording or alarm output by flags |
 | 150 | `0x96` | `AudioPlayLocal` | Host -> Switch | Older/reference mapping; not authoritative for the tested V2.32 device |
 | 151 | `0x97` | `AudioStop` | Host -> Switch | Older/reference mapping; not authoritative for the tested V2.32 device |
 | 152 | `0x98` | `AudioPlayLocal` | Host -> Switch | Tested V2.32 mapping: trigger internal chime sound index and volume |
-| 153 | `0x99` | `AudioPlayRemote`| Host -> Switch| Stream remote audio chunk |
+| 153 | `0x99` | `AudioPlayRemote` | Host -> Switch | Configure the switch to receive a remote audio stream |
+| 154 | `0x9A` | `AudioRecord` | Host -> Switch | Configure microphone recording and stream destination |
 | 161 | `0xA1` | `VideoState` | Bidirectional | Screen bounds and video rendering capabilities |
 | 162 | `0xA2` | `VideoStart` | Host -> Switch | Start video stream session with sequence token |
 | 163 | `0xA3` | `VideoStream` | Host -> Switch | Encoded display frame / tile video packet |
@@ -810,7 +819,7 @@ All outbound telegrams are formatted inside the 16-byte UMP header using `buildT
 - `buildClearLedsMessage()`: Turns off all 4 status LEDs.
 - `buildTextMessage(actorId, textId, text, color)`: Sends a custom text overlay (`0x45`).
 - `buildAudioPlayLocalMessage(soundId, volume)`: Plays internal chime (`0x98` on V2.32).
-- `buildAudioStopMessage()`: Stops playback immediately (`0x92` on V2.32).
+- `buildAudioStopMessage()`: Stops normal playback and recording (`0x92` on V2.32).
 - `buildAudioVolumeMessage(volume)`: Sets master volume 0..100 (`0x91` on V2.32).
 - `buildVideoStartMessage(sequenceId, actorId)`: Starts video stream session (`0xA2`), default actor `1`.
 - `buildVideoStopMessage()`: Stops video streaming session (`0xA4`).
@@ -869,11 +878,11 @@ message. For Actor `0x14`, `KeyState=0x01` means the first key is pressed and
 `KeyState=0x00` means it is released. The corresponding `State` frames also
 toggle the display-active bit (`0x23000004` versus `0x23000000`).
 
-The microphone stream is directed, not broadcast by default: the audio control
-message's `TargetIP` and `TargetPort` determine where UDP audio packets are
-sent. For Home Assistant, configure the HA host/add-on address as target and
-UDP port `35000`; the u::lux UMP control messages and key events continue to
-use UDP port `34988`.
+The microphone stream is directed, not broadcast by default: `AudioRecord`'s
+`IPAddress` determines the receiving host. Configure `audio_target_ip` as the
+reachable HA/add-on host address. Audio packets arrive on the add-on's
+`audio_port` (default UDP `35000`); the UMP control messages and key events
+continue to use UDP port `34988`.
 
 The tested V2.32 device is an exception to the generic RealValue description:
 the TestCenter reports four values such as `0.3`, `1.4`, `2.5`, and `3.6`,

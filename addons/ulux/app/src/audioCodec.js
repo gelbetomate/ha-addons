@@ -31,6 +31,23 @@ function codecInfo(codec) {
 function parseAudioDatagram(data) {
   if (!Buffer.isBuffer(data)) throw new TypeError('Audio datagram must be a Buffer');
 
+  if (data.length === 8 + codecInfo(CODECS.PCM_22K).payloadBytes) {
+    const streamId = data.readUInt16LE(0);
+    const amsNetId = Buffer.from(data.subarray(2, 8));
+    const pcm = Buffer.from(data.subarray(8));
+    return {
+      sequence: null,
+      streamId,
+      amsNetId,
+      codec: CODECS.PCM_22K,
+      sampleRate: 22050,
+      channels: 1,
+      width: 2,
+      pcm,
+      durationMs: FRAME_DURATION_MS,
+    };
+  }
+
   let codec;
   let sequence = null;
   let payload = data;

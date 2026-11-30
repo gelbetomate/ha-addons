@@ -12,7 +12,6 @@ const DEFAULTS = {
   listen_port: 34988,
   audio_host: '0.0.0.0',
   audio_port: 35000,
-  audio_control_port: 35004,
   media_sources: {
     radio_url: 'https://stream.technolovers.fm/house',
     video_url: 'https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm',
@@ -21,7 +20,8 @@ const DEFAULTS = {
   audio_jitter_depth: 3,
   sensor_poll_interval_ms: 60000,
   assist_ptt_key: 1,
-  assist_mic_gain: 80,
+  assist_mic_high_sensitivity: true,
+  assist_mic_security_id: null,
   assist_speaker_volume: 70,
   wyoming_port: 10700,
   wyoming_switch_id: '',
@@ -83,6 +83,16 @@ function loadConfig() {
   }
 
   const config = deepMerge(DEFAULTS, options);
+
+  // Older options used a numeric gain; UMP recording only supports two sensitivity levels.
+  if (
+    !Object.prototype.hasOwnProperty.call(options, 'assist_mic_high_sensitivity') &&
+    Number.isFinite(Number(options.assist_mic_gain))
+  ) {
+    config.assist_mic_high_sensitivity = Number(options.assist_mic_gain) > 0;
+  }
+  delete config.assist_mic_gain;
+  delete config.audio_control_port;
 
   // Migrate the previous experimental tile layout to the HA full-screen stream.
   if (config.stream.width === 86 && config.stream.height === 90) {

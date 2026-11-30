@@ -1,5 +1,12 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.193
+
+- Replace the experimental audio control frame with UMP `AudioRecord`,
+  `AudioStop`, and `AudioVolume`; require the configured microphone security ID.
+- Route Assist/Wyoming microphone and speaker audio through 22.05-kHz UMP frames.
+- Add MQTT commands to start and stop UMP microphone recording.
+
 ## 0.5.192
 
 - Match audio-only `AudioPlayRemote` flags to the protocol-tool example while

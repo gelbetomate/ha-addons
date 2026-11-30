@@ -30,7 +30,7 @@ async function main() {
   log.info('u::Lux UMP Bridge starting');
   log.info(`Configured switches: ${config.switches.length}`);
   log.info(`Listen: ${config.listen_host}:${config.listen_port}`);
-  log.info(`Audio: ${config.audio_host}:${config.audio_port} (control ${config.audio_control_port})`);
+  log.info(`Audio UDP: ${config.audio_host}:${config.audio_port}`);
   log.info(`Mode — HA events: ${config.mode.ha_events}, MQTT: ${config.mode.mqtt}`);
 
   // --- Persistent registry store ---
@@ -94,6 +94,7 @@ async function main() {
     host: config.audio_host,
     port: config.audio_port,
     switches: config.switches,
+    getSwitchByIp: (ip) => registryStore.findByIp(ip),
     log,
     onPacket: (ctx) => {
       log.debug(
@@ -147,15 +148,17 @@ async function main() {
   const assistSession = createAssistSessionManager({
     config,
     udpSend: udpServer.send,
-    waitForVideoAck: udpServer.waitForVideoAck,
     haClient,
     log,
+    getDeviceTarget: (switchId) => registryStore.get(switchId),
   });
 
   const wyomingServer = createWyomingServer({
     config,
     audioTransport,
     assistSession,
+    udpSend: udpServer.send,
+    getDeviceTarget: (switchId) => registryStore.get(switchId),
     log,
   });
 
@@ -193,6 +196,7 @@ async function main() {
         discoveryRegistry,
         videoStreamer,
         streamManager,
+        assistSession,
         log,
       }),
       handleMqttRegistryCommand
@@ -225,6 +229,7 @@ async function main() {
     config,
     udpSend: udpServer.send,
     audioTransport,
+    assistSession,
     discoveryRegistry,
     discoveryScanner,
     haClient,

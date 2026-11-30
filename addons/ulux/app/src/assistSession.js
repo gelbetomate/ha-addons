@@ -1,14 +1,18 @@
 'use strict';
 
-const { buildAudioControlMessage } = require('./ump/builder');
+const {
+  buildAudioRecordMessage,
+  buildAudioStopMessage,
+  buildTelegramForDevice,
+} = require('./ump/builder');
 
-/**
- * Manage push-to-talk microphone sessions for u::lux switches.
- *
- * The session manager owns only the UMP control transition. Audio payloads are
- * delivered independently through the audio UDP/WebSocket transport.
- */
-function createAssistSessionManager({ config, udpSend, haClient, log }) {
+function createAssistSessionManager({
+  config,
+  udpSend,
+  haClient,
+  log,
+  getDeviceTarget = () => null,
+}) {
   const sessions = new Map();
   const listeners = new Set();
   const keyNumber = config.assist_ptt_key || 1;
@@ -19,43 +23,115 @@ function createAssistSessionManager({ config, udpSend, haClient, log }) {
     if (edge.action === 'released') return stop(edge);
   }
 
-  function start(edge) {
+  function getControlTarget(edge) {
     const switchId = edge.switch_id || edge.ip;
-    if (sessions.has(switchId)) return;
+    const registered = getDeviceTarget(switchId) || {};
+    const target = {
+      ip: edge.ip || registered.ip,
+      port: registered.port || config.listen_port || 34988,
+      deviceId: edge.ump_device_id ?? registered.ump_device_id,
+      frameVersion: edge.ump_frame_version ?? registered.ump_frame_version,
+    };
+    if (
+      !target.ip ||
+      !Number.isInteger(target.deviceId) ||
+      !Number.isInteger(target.frameVersion)
+    ) {
+      log.warning(`Cannot control u::lux Assist session for ${switchId}: device UMP context is unavailable`);
+      return null;
+    }
+    return target;
+  }
+
+  function sendMessage(target, message) {
+    udpSend(
+      target.ip,
+      target.port,
+      buildTelegramForDevice(target.deviceId, target.frameVersion, message),
+    );
+  }
+
+  function start(edge, notifyListeners = true) {
+    const switchId = edge.switch_id || edge.ip;
+    if (sessions.has(switchId)) return true;
     const targetIp = String(config.audio_target_ip || '').trim();
     if (!targetIp) {
       log.warning(`Cannot start u::lux Assist session for ${switchId}: audio_target_ip is not configured`);
-      return;
+      return false;
     }
+    const microphoneSecurityId = config.assist_mic_security_id;
+    if (
+      !Number.isInteger(microphoneSecurityId) ||
+      microphoneSecurityId < 0 ||
+      microphoneSecurityId > 0xFFFFFFFF
+    ) {
+      log.warning(`Cannot start u::lux Assist session for ${switchId}: assist_mic_security_id is not configured`);
+      return false;
+    }
+    const target = getControlTarget(edge);
+    if (!target) return false;
 
-    sendControl(edge, targetIp, true);
-    sessions.set(switchId, { startedAt: new Date().toISOString(), targetIp });
-    for (const listener of listeners) listener({ state: 'started', switch_id: switchId });
+    let message;
+    try {
+      message = buildAudioRecordMessage({
+        microphoneSecurityId,
+        targetIp,
+        sequenceId: 1,
+        highSensitivity: config.assist_mic_high_sensitivity === true,
+      });
+    } catch (err) {
+      log.warning(`Cannot start u::lux Assist session for ${switchId}: ${err.message}`);
+      return false;
+    }
+    sendMessage(target, message);
+    sessions.set(switchId, {
+      edge,
+      target,
+      targetIp,
+    });
+    if (notifyListeners) {
+      for (const listener of listeners) listener({ state: 'started', switch_id: switchId });
+    }
     fireSessionEvent('started', edge, targetIp);
-    log.info(`Started u::lux push-to-talk session for ${switchId}`);
+    log.info(`Started u::lux UMP push-to-talk session for ${switchId}`);
+    return true;
+  }
+
+  function startSwitch(switchId, { notifyListeners = true } = {}) {
+    const target = getDeviceTarget(switchId);
+    if (!target?.ip) {
+      log.warning(`Cannot start u::lux Assist session for ${switchId}: device is not registered`);
+      return false;
+    }
+    return start({
+      switch_id: switchId,
+      switch_name: target.name,
+      ip: target.ip,
+      key: keyNumber,
+    }, notifyListeners);
   }
 
   function stop(edge) {
     const switchId = edge.switch_id || edge.ip;
     const session = sessions.get(switchId);
     if (!session) return;
-    sendControl(edge, session.targetIp, false);
+    finish(switchId, session, edge);
+  }
+
+  function finish(switchId, session, edge = session.edge) {
+    sendMessage(session.target, buildAudioStopMessage({ stopNormal: true }));
     sessions.delete(switchId);
     for (const listener of listeners) listener({ state: 'stopped', switch_id: switchId });
     fireSessionEvent('stopped', edge, session.targetIp);
-    log.info(`Stopped u::lux push-to-talk session for ${switchId}`);
+    log.info(`Stopped u::lux UMP push-to-talk session for ${switchId}`);
   }
 
-  function sendControl(edge, targetIp, micOn) {
-    const message = buildAudioControlMessage({
-      targetIp,
-      targetPort: config.audio_port || 35000,
-      micOn,
-      micGain: config.assist_mic_gain ?? 80,
-      speakerOn: true,
-      speakerVolume: config.assist_speaker_volume ?? 70,
-    });
-    udpSend(edge.ip, config.audio_control_port || 35004, message);
+  function stopSwitch(switchId) {
+    const key = String(switchId);
+    const session = sessions.get(key);
+    if (!session) return false;
+    finish(key, session);
+    return true;
   }
 
   function fireSessionEvent(state, edge, targetIp) {
@@ -73,7 +149,7 @@ function createAssistSessionManager({ config, udpSend, haClient, log }) {
   function stopAll() {
     for (const [switchId, session] of sessions) {
       log.info(`Stopping u::lux Assist session during shutdown for ${switchId}`);
-      sessions.delete(switchId);
+      finish(switchId, session);
     }
   }
 
@@ -82,7 +158,7 @@ function createAssistSessionManager({ config, udpSend, haClient, log }) {
     return () => listeners.delete(listener);
   }
 
-  return { handleKey, stopAll, subscribe };
+  return { handleKey, startSwitch, stopAll, stopSwitch, subscribe };
 }
 
 module.exports = { createAssistSessionManager };

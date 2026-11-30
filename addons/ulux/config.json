@@ -1,6 +1,6 @@
 {
   "name": "u::Lux UMP Bridge",
-  "version": "0.5.192",
+  "version": "0.5.193",
   "slug": "ulux",
   "description": "UDP bridge for u::Lux Switch IP devices. Receives UMP packets and publishes events to Home Assistant and/or MQTT.",
   "url": "https://github.com/gelbetomate/ha-addons/tree/main/addons/ulux",
@@ -17,7 +17,6 @@
     "listen_port": 34988,
     "audio_host": "0.0.0.0",
     "audio_port": 35000,
-    "audio_control_port": 35004,
     "media_sources": {
       "radio_url": "https://stream.technolovers.fm/house",
       "video_url": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm"
@@ -26,7 +25,8 @@
     "audio_jitter_depth": 3,
     "sensor_poll_interval_ms": 60000,
     "assist_ptt_key": 1,
-    "assist_mic_gain": 80,
+    "assist_mic_high_sensitivity": true,
+    "assist_mic_security_id": null,
     "assist_speaker_volume": 70,
     "wyoming_port": 10700,
     "wyoming_switch_id": "",
@@ -80,7 +80,6 @@
     "listen_port": "port?",
     "audio_host": "str?",
     "audio_port": "port?",
-    "audio_control_port": "port?",
     "media_sources": {
       "radio_url": "str?",
       "video_url": "str?"
@@ -89,7 +88,8 @@
     "audio_jitter_depth": "int?",
     "sensor_poll_interval_ms": "int?",
     "assist_ptt_key": "int?",
-    "assist_mic_gain": "int?",
+    "assist_mic_high_sensitivity": "bool?",
+    "assist_mic_security_id": "int?",
     "assist_speaker_volume": "int?",
     "wyoming_port": "port?",
     "wyoming_switch_id": "str?",

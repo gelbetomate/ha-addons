@@ -219,25 +219,30 @@ class UluxDevice:
 
     async def configure_audio(
         self,
-        target_ip: str,
+        target_ip: str = "",
         *,
         mic_on: bool = False,
-        mic_gain: int = 0,
+        mic_gain: int | None = None,
+        mic_high_sensitivity: bool | None = None,
         speaker_on: bool = True,
         speaker_volume: int = 100,
         target_port: int = 35000,
     ) -> None:
-        """Configure the u::lux microphone and speaker through the bridge."""
+        """Configure microphone recording and speaker volume through UMP."""
+        payload = {
+            "target_ip": target_ip,
+            "target_port": target_port,
+            "mic_on": mic_on,
+            "speaker_on": speaker_on,
+            "speaker_volume": speaker_volume,
+        }
+        if mic_gain is not None:
+            payload["mic_gain"] = mic_gain
+        if mic_high_sensitivity is not None:
+            payload["mic_high_sensitivity"] = mic_high_sensitivity
         await self._post_json(
             f"/api/switch/{self.switch_id}/audio/config",
-            {
-                "target_ip": target_ip,
-                "target_port": target_port,
-                "mic_on": mic_on,
-                "mic_gain": mic_gain,
-                "speaker_on": speaker_on,
-                "speaker_volume": speaker_volume,
-            },
+            payload,
         )
 
     async def _post_json(self, path: str, payload: dict) -> None:

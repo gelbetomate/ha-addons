@@ -1,17 +1,29 @@
 'use strict';
 
 const net = require('net');
+const { CODECS } = require('./audioCodec');
+const {
+  UMP_AUDIO_AMS_NET_ID,
+  UMP_AUDIO_BYTES_PER_FRAME,
+  UMP_AUDIO_DELAY_BETWEEN_FRAMES,
+  UMP_AUDIO_SEQUENCE_ID,
+} = require('./audio');
+const {
+  buildAudioPlayRemoteMessage,
+  buildAudioStopMessage,
+  buildTelegramForDevice,
+} = require('./ump/builder');
 
-const AUDIO_FORMAT = Object.freeze({ rate: 16000, width: 2, channels: 1 });
+const AUDIO_FORMAT = Object.freeze({ rate: 22050, width: 2, channels: 1 });
 
-/**
- * Minimal Wyoming satellite endpoint for one configured u::lux device.
- *
- * Wyoming is JSONL plus optional binary data. The endpoint advertises the
- * u::lux microphone and speaker to Home Assistant and bridges audio events to
- * the existing u::lux UDP transport.
- */
-function createWyomingServer({ config, audioTransport, assistSession, log }) {
+function createWyomingServer({
+  config,
+  audioTransport,
+  assistSession,
+  udpSend,
+  getDeviceTarget = () => null,
+  log,
+}) {
   const server = net.createServer((socket) => {
     const client = createClient(socket);
     log.info(`Wyoming client connected from ${socket.remoteAddress}`);
@@ -24,16 +36,19 @@ function createWyomingServer({ config, audioTransport, assistSession, log }) {
     const state = {
       buffer: Buffer.alloc(0),
       inputActive: false,
+      inputStreamStarted: false,
       outputSender: null,
+      outputTarget: null,
       outputStarted: false,
       unsubscribe: null,
       assistUnsubscribe: null,
-      idleTimer: null,
       closed: false,
     };
 
-    const target = () => (config.switches || []).find((item) => item.switch_id === switchId)
-      || audioTransportTarget(switchId);
+    function target() {
+      return getDeviceTarget(switchId) ||
+        (config.switches || []).find((item) => item.switch_id === switchId);
+    }
 
     function writeEvent(type, data = {}, payload = null) {
       if (state.closed) return;
@@ -41,6 +56,11 @@ function createWyomingServer({ config, audioTransport, assistSession, log }) {
       if (payload?.length) header.payload_length = payload.length;
       socket.write(`${JSON.stringify(header)}\n`);
       if (payload?.length) socket.write(payload);
+    }
+
+    function reportError(message) {
+      log.warning(`Wyoming audio error for ${switchId}: ${message}`);
+      writeEvent('error', { code: 'audio-error', message });
     }
 
     function handleEvent(event) {
@@ -56,19 +76,27 @@ function createWyomingServer({ config, audioTransport, assistSession, log }) {
           });
           break;
         case 'run-pipeline':
+          if (assistSession && !assistSession.startSwitch(switchId, { notifyListeners: false })) {
+            reportError(`UMP microphone recording could not start for ${switchId}`);
+            break;
+          }
           startInput();
           break;
         case 'audio-start':
           startOutput(event.data);
           break;
         case 'audio-chunk':
-          if (state.outputSender && event.payload) state.outputSender.push(event.payload);
+          pushOutput(event.payload);
           break;
         case 'audio-stop':
           stopOutput();
           writeEvent('played');
           break;
         case 'pause-satellite':
+          {
+            const recordingStopped = assistSession?.stopSwitch(switchId) === true;
+            stopOutput({ sendStop: !recordingStopped });
+          }
           stopInput();
           break;
         default:
@@ -77,21 +105,19 @@ function createWyomingServer({ config, audioTransport, assistSession, log }) {
     }
 
     function startInput() {
-      if (state.inputActive || !audioTransport || !switchId) return;
+      if (state.inputActive) return;
+      if (!audioTransport || !switchId) {
+        reportError('UMP audio transport or switch ID is unavailable');
+        return;
+      }
       state.inputActive = true;
       state.unsubscribe = audioTransport.subscribe(switchId, (frame) => {
-        if (!state.inputActive) return;
-        clearTimeout(state.idleTimer);
-        if (!state.outputStarted) {
-          writeEvent('audio-start', {
-            rate: frame.sampleRate,
-            width: frame.width,
-            channels: frame.channels,
-          });
-          state.outputStarted = true;
+        if (!state.inputActive || frame.streamId !== UMP_AUDIO_SEQUENCE_ID) return;
+        if (!state.inputStreamStarted) {
+          writeEvent('audio-start', AUDIO_FORMAT);
+          state.inputStreamStarted = true;
         }
-        writeEvent('audio-chunk', { rate: frame.sampleRate, width: frame.width, channels: frame.channels }, frame.pcm);
-        state.idleTimer = setTimeout(() => stopInput(), 120);
+        writeEvent('audio-chunk', AUDIO_FORMAT, frame.pcm);
       });
       writeEvent('streaming-started');
     }
@@ -101,28 +127,98 @@ function createWyomingServer({ config, audioTransport, assistSession, log }) {
       state.inputActive = false;
       state.unsubscribe?.();
       state.unsubscribe = null;
-      clearTimeout(state.idleTimer);
-      state.idleTimer = null;
-      if (state.outputStarted) writeEvent('audio-stop');
-      state.outputStarted = false;
+      if (state.inputStreamStarted) writeEvent('audio-stop');
+      state.inputStreamStarted = false;
       writeEvent('streaming-stopped');
     }
 
     function startOutput(format = {}) {
       if (state.outputSender || !switchId) return;
+      if (
+        Number(format.rate ?? AUDIO_FORMAT.rate) !== AUDIO_FORMAT.rate ||
+        Number(format.width ?? AUDIO_FORMAT.width) !== AUDIO_FORMAT.width ||
+        Number(format.channels ?? AUDIO_FORMAT.channels) !== AUDIO_FORMAT.channels
+      ) {
+        reportError(
+          `unsupported PCM format ${format.rate || '?'} Hz, ` +
+          `${format.width || '?'} byte, ${format.channels || '?'} channel; ` +
+          'expected 22050 Hz mono signed 16-bit PCM',
+        );
+        return;
+      }
       const device = target();
-      if (!device?.ip) return;
+      if (!device?.ip) {
+        reportError(`UMP device ${switchId} is not registered`);
+        return;
+      }
+      if (!audioTransport) {
+        reportError('UMP audio transport is unavailable');
+        return;
+      }
+      if (!Number.isInteger(device.ump_device_id) || !Number.isInteger(device.ump_frame_version)) {
+        reportError(`UMP device context is unavailable for ${switchId}`);
+        return;
+      }
+      state.outputTarget = {
+        ip: device.ip,
+        port: device.port || config.listen_port || 34988,
+        deviceId: device.ump_device_id,
+        frameVersion: device.ump_frame_version,
+      };
       state.outputSender = audioTransport.createSender({
         remoteHost: device.ip,
         remotePort: config.audio_port || 35000,
+        codec: CODECS.PCM_22K,
+        includeHeader: false,
+        umpHeader: {
+          sequenceId: UMP_AUDIO_SEQUENCE_ID,
+          amsNetId: UMP_AUDIO_AMS_NET_ID,
+        },
       });
-      state.outputSender.start();
-      log.info(`Wyoming audio output started for ${switchId} (${format.rate || AUDIO_FORMAT.rate} Hz)`);
     }
 
-    function stopOutput() {
+    function pushOutput(payload) {
+      if (!payload?.length) return;
+      if (!state.outputSender) {
+        reportError('audio-chunk received without a supported audio-start');
+        return;
+      }
+      if (!state.outputStarted) {
+        const control = buildTelegramForDevice(
+          state.outputTarget.deviceId,
+          state.outputTarget.frameVersion,
+          buildAudioPlayRemoteMessage({
+            volume: config.assist_speaker_volume ?? 70,
+            playFlags: 0x02,
+            sequenceId: UMP_AUDIO_SEQUENCE_ID,
+            bytesPerFrame: UMP_AUDIO_BYTES_PER_FRAME,
+            delayBetweenFrames: UMP_AUDIO_DELAY_BETWEEN_FRAMES,
+          }),
+        );
+        udpSend(state.outputTarget.ip, state.outputTarget.port, control);
+        state.outputSender.start();
+        state.outputStarted = true;
+        log.info(`Started u::lux UMP speaker stream for ${switchId}`);
+      }
+      state.outputSender.push(payload);
+    }
+
+    function stopOutput({ sendStop = true } = {}) {
       state.outputSender?.stop();
       state.outputSender = null;
+      if (sendStop && state.outputStarted && state.outputTarget) {
+        udpSend(
+          state.outputTarget.ip,
+          state.outputTarget.port,
+          buildTelegramForDevice(
+            state.outputTarget.deviceId,
+            state.outputTarget.frameVersion,
+            buildAudioStopMessage({ stopNormal: true }),
+          ),
+        );
+      }
+      state.outputTarget = null;
+      state.outputStarted = false;
     }
 
     function feed(data) {
@@ -148,6 +244,7 @@ function createWyomingServer({ config, audioTransport, assistSession, log }) {
           Object.assign(eventData, JSON.parse(state.buffer.subarray(dataStart, dataStart + dataLength).toString('utf8')));
         }
         const payloadStart = dataStart + dataLength;
+        log.debug(`Wyoming event received: ${header.type}`);
         handleEvent({
           type: header.type,
           data: eventData,
@@ -159,9 +256,10 @@ function createWyomingServer({ config, audioTransport, assistSession, log }) {
 
     function close() {
       if (state.closed) return;
-      state.closed = true;
+      const recordingStopped = assistSession?.stopSwitch(switchId) === true;
       stopInput();
-      stopOutput();
+      stopOutput({ sendStop: !recordingStopped });
+      state.closed = true;
       state.assistUnsubscribe?.();
     }
 
@@ -176,10 +274,6 @@ function createWyomingServer({ config, audioTransport, assistSession, log }) {
       }
     });
     return { close };
-  }
-
-  function audioTransportTarget(switchId) {
-    return (config.switches || []).find((item) => item.switch_id === switchId);
   }
 
   return {

@@ -7,6 +7,13 @@ const path = require('path');
 const { createStreamManager } = require('./ump/videoStream');
 const { createVideoStreamer, defaultVideoPath } = require('./fileVideo');
 const { createAudioStreamer, defaultAudioPath } = require('./audioStreamer');
+const { CODECS } = require('./audioCodec');
+const {
+  UMP_AUDIO_AMS_NET_ID,
+  UMP_AUDIO_BYTES_PER_FRAME,
+  UMP_AUDIO_DELAY_BETWEEN_FRAMES,
+  UMP_AUDIO_SEQUENCE_ID,
+} = require('./audio');
 const {
   buildTelegramForDevice,
   buildRequestMessage,
@@ -24,7 +31,8 @@ const {
   buildRealValueMessage,
   buildValueMessage,
   buildAudioPlayLocalMessage,
-  buildAudioControlMessage,
+  buildAudioPlayRemoteMessage,
+  buildAudioRecordMessage,
   buildAudioStopMessage,
   buildAudioVolumeMessage,
   buildIdInitMessage,
@@ -120,6 +128,7 @@ function createApiServer({
   udpSend,
   waitForVideoAck,
   audioTransport,
+  assistSession,
   discoveryRegistry,
   discoveryScanner,
   haClient,
@@ -205,34 +214,87 @@ function createApiServer({
 
     const receiveAudio = mode === 'receive' || mode === 'duplex';
     const sendAudio = mode === 'send' || mode === 'duplex';
+    const controlTarget = {
+      ip: target.ip,
+      port: target.port || config.listen_port || 34988,
+      deviceId: target.ump_device_id,
+      frameVersion: target.ump_frame_version,
+    };
+    let outputStarted = false;
+    if (receiveAudio && !assistSession) {
+      ws.close(1011, 'UMP microphone recording could not start');
+      return;
+    }
     const unsubscribe = receiveAudio
       ? audioTransport.subscribe(switchId, (frame) => {
-        if (ws.readyState !== WebSocket.OPEN) return;
+        if (ws.readyState !== WebSocket.OPEN || frame.streamId !== UMP_AUDIO_SEQUENCE_ID) return;
         ws.send(JSON.stringify({
           type: 'audio_start',
           sample_rate: frame.sampleRate,
           width: frame.width,
           channels: frame.channels,
-          sequence: frame.sequence,
+          stream_id: frame.streamId,
           missing: Boolean(frame.missing),
         }));
         ws.send(frame.pcm, { binary: true });
       })
       : () => {};
+    if (receiveAudio && !assistSession.startSwitch(switchId, { notifyListeners: false })) {
+      unsubscribe();
+      ws.close(1011, 'UMP microphone recording could not start');
+      return;
+    }
     const sender = sendAudio
       ? audioTransport.createSender({
         remoteHost: target.ip,
         remotePort: config.audio_port || 35000,
+        codec: CODECS.PCM_22K,
+        includeHeader: false,
+        umpHeader: {
+          sequenceId: UMP_AUDIO_SEQUENCE_ID,
+          amsNetId: UMP_AUDIO_AMS_NET_ID,
+        },
       })
       : null;
-    sender?.start();
 
     ws.on('message', (data, isBinary) => {
-      if (sender && isBinary) sender.push(Buffer.from(data));
+      if (!sender || !isBinary) return;
+      if (!outputStarted) {
+        udpSend(
+          controlTarget.ip,
+          controlTarget.port,
+          buildTelegramForDevice(
+            controlTarget.deviceId,
+            controlTarget.frameVersion,
+            buildAudioPlayRemoteMessage({
+              volume: config.assist_speaker_volume ?? 70,
+              playFlags: 0x02,
+              sequenceId: UMP_AUDIO_SEQUENCE_ID,
+              bytesPerFrame: UMP_AUDIO_BYTES_PER_FRAME,
+              delayBetweenFrames: UMP_AUDIO_DELAY_BETWEEN_FRAMES,
+            }),
+          ),
+        );
+        sender.start();
+        outputStarted = true;
+      }
+      sender.push(Buffer.from(data));
     });
     ws.on('close', () => {
       unsubscribe();
       sender?.stop();
+      const recordingStopped = receiveAudio && assistSession?.stopSwitch(switchId) === true;
+      if (outputStarted && !recordingStopped) {
+        udpSend(
+          controlTarget.ip,
+          controlTarget.port,
+          buildTelegramForDevice(
+            controlTarget.deviceId,
+            controlTarget.frameVersion,
+            buildAudioStopMessage({ stopNormal: true }),
+          ),
+        );
+      }
     });
     ws.send(JSON.stringify({ type: 'ready', switch_id: switchId, mode }));
     log.info(`Audio WebSocket connected for ${switchId} (${mode})`);
@@ -986,34 +1048,102 @@ function createApiServer({
       const switchId = decodeURIComponent(audioConfigMatch[1]);
       const target = getSwitchTarget(switchId);
       if (!target) return respond(res, 404, { error: `Device not found: ${switchId}` });
-      const body = await readJsonBody(req).catch(() => ({}));
-      const targetIp = String(body.target_ip || config.audio_target_ip || '').trim();
-      if (!targetIp) return respond(res, 400, { error: 'Missing target_ip' });
-
-      let controlMessage;
+      let body;
       try {
-        controlMessage = buildAudioControlMessage({
-          targetIp,
-          targetPort: Number(body.target_port ?? config.audio_port ?? 35000),
-          micOn: Boolean(body.mic_on),
-          micGain: Number(body.mic_gain ?? 0),
-          speakerOn: body.speaker_on !== false,
-          speakerVolume: Number(body.speaker_volume ?? 100),
+        body = await readJsonBody(req);
+      } catch (err) {
+        return respond(res, 400, { error: `Invalid JSON body: ${err.message}` });
+      }
+      if (body.mic_on !== undefined && typeof body.mic_on !== 'boolean') {
+        return respond(res, 400, { error: 'mic_on must be a boolean' });
+      }
+      if (body.speaker_on !== undefined && typeof body.speaker_on !== 'boolean') {
+        return respond(res, 400, { error: 'speaker_on must be a boolean' });
+      }
+      if (
+        body.mic_high_sensitivity !== undefined &&
+        typeof body.mic_high_sensitivity !== 'boolean'
+      ) {
+        return respond(res, 400, { error: 'mic_high_sensitivity must be a boolean' });
+      }
+
+      const micOn = body.mic_on === true;
+      const targetIp = String(body.target_ip || config.audio_target_ip || '').trim();
+      const audioPort = config.audio_port || 35000;
+      const targetPort = Number(body.target_port ?? audioPort);
+      if (!Number.isInteger(targetPort) || targetPort < 1 || targetPort > 65535) {
+        return respond(res, 400, { error: 'target_port must be a valid UDP port' });
+      }
+      if (targetPort !== audioPort) {
+        return respond(res, 400, {
+          error: `AudioRecord uses the add-on audio_port (${audioPort}); configure that option instead of target_port`,
         });
+      }
+      if (micOn && !targetIp) {
+        return respond(res, 400, { error: 'Missing target_ip for microphone recording' });
+      }
+
+      const legacyMicGain = body.mic_gain === undefined ? null : Number(body.mic_gain);
+      if (
+        legacyMicGain !== null &&
+        (!Number.isInteger(legacyMicGain) || legacyMicGain < 0 || legacyMicGain > 100)
+      ) {
+        return respond(res, 400, { error: 'mic_gain must be an integer from 0 to 100' });
+      }
+      const highSensitivity = body.mic_high_sensitivity ??
+        (legacyMicGain === null
+          ? config.assist_mic_high_sensitivity === true
+          : legacyMicGain > 0);
+      const speakerOn = body.speaker_on !== false;
+      const requestedVolume = Number(body.speaker_volume ?? 100);
+      if (!Number.isInteger(requestedVolume) || requestedVolume < 0 || requestedVolume > 100) {
+        return respond(res, 400, { error: 'speaker_volume must be an integer from 0 to 100' });
+      }
+
+      const messages = [];
+      try {
+        if (micOn) {
+          const securityId = config.assist_mic_security_id;
+          if (
+            !Number.isInteger(securityId) ||
+            securityId < 0 ||
+            securityId > 0xFFFFFFFF
+          ) {
+            return respond(res, 400, {
+              error: 'assist_mic_security_id must be configured before starting microphone recording',
+            });
+          }
+          messages.push(buildAudioRecordMessage({
+            microphoneSecurityId: securityId,
+            targetIp,
+            sequenceId: 1,
+            highSensitivity,
+          }));
+        } else {
+          messages.push(buildAudioStopMessage({ stopNormal: true }));
+        }
+        messages.push(buildAudioVolumeMessage(speakerOn ? requestedVolume : 0));
       } catch (err) {
         return respond(res, 400, { error: err.message });
       }
 
-      udpSend(target.ip, config.audio_control_port || 35004, controlMessage);
-      log.info(`API: Sent audio control to ${target.ip}:${config.audio_control_port || 35004}`);
+      const controlPort = target.port || config.listen_port || 34988;
+      udpSend(
+        target.ip,
+        controlPort,
+        buildTelegramForDevice(target.ump_device_id, target.ump_frame_version, ...messages),
+      );
+      log.info(`API: Sent UMP audio configuration to ${target.ip}:${controlPort}`);
       return respond(res, 200, {
         ok: true,
         switch_id: switchId,
-        control_port: config.audio_control_port || 35004,
-        target_ip: targetIp,
-        target_port: Number(body.target_port ?? config.audio_port ?? 35000),
-        mic_on: Boolean(body.mic_on),
-        speaker_on: body.speaker_on !== false,
+        control_port: controlPort,
+        target_ip: micOn ? targetIp : null,
+        target_port: audioPort,
+        mic_on: micOn,
+        mic_high_sensitivity: highSensitivity,
+        speaker_on: speakerOn,
+        speaker_volume: speakerOn ? requestedVolume : 0,
       });
     }
 
