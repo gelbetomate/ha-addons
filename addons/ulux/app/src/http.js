@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { createStreamManager } = require('./ump/videoStream');
 const { createVideoStreamer, defaultVideoPath } = require('./fileVideo');
+const { createAudioStreamer } = require('./audioStreamer');
 const {
   buildTelegramForDevice,
   buildRequestMessage,
@@ -77,6 +78,9 @@ const {
  *     Body (JSON): { "source": "<file path or URL>", "loop": true,
  *                    "audio": true, "realtime": true }
  *
+ *   POST /api/switch/:switchId/audio/stream
+ *     Body (JSON): { "source": "<file path or URL>" }
+ *
  *   POST /api/display/reference-test/:switchId
  *     Sends one XAMControlUlux-compatible test frame. Defaults to 86x90,
  *     five lines per packet and 5 ms between packets.
@@ -89,7 +93,21 @@ const {
  * @param {object}   opts.log      - Logger
  * @returns {{ start: Function, close: Function }}
  */
-function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, discoveryRegistry, discoveryScanner, haClient, mqttClient, persistConfig, log, streamManager, videoStreamer }) {
+function createApiServer({
+  config,
+  udpSend,
+  waitForVideoAck,
+  audioTransport,
+  discoveryRegistry,
+  discoveryScanner,
+  haClient,
+  mqttClient,
+  persistConfig,
+  log,
+  streamManager,
+  videoStreamer,
+  audioStreamer: providedAudioStreamer,
+}) {
   const apiPort = config.api_port || 8099;
   const streamCfg = config.stream || {};
   let discoveryScanState = { status: 'idle', started_at: null, completed_at: null };
@@ -97,7 +115,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
   const autoProbeLastAttempt = new Map();
   const displayStreamManager = streamManager || createStreamManager({ udpSend, waitForVideoAck, log });
   const testVideoLoops = new Map();
-  function stopStreamsForPageChange(switchId) {
+  function stopDisplayStreams(switchId) {
     const testLoop = testVideoLoops.get(switchId);
     if (testLoop) {
       testLoop.stop = true;
@@ -106,6 +124,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
     fileVideoStreamer.stop(switchId);
     displayStreamManager.cancel?.(switchId);
   }
+  const stopStreamsForPageChange = stopDisplayStreams;
 
   const fileVideoStreamer = videoStreamer || createVideoStreamer({
     streamManager: displayStreamManager,
@@ -134,6 +153,12 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
       return device?.current_page ?? device?.ump_page_index ?? null;
     },
     getVideoState: (switchId) => discoveryRegistry?.getStore?.()?.get?.(switchId)?.video_state || null,
+  });
+  const audioOnlyStreamer = providedAudioStreamer || createAudioStreamer({
+    audioTransport,
+    audioPort: config.audio_port || 35000,
+    udpSend,
+    log,
   });
   const audioWebSocket = new WebSocket.Server({ noServer: true });
 
@@ -441,9 +466,10 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
       const oldLoop = testVideoLoops.get(switchId);
       if (oldLoop) oldLoop.stop = true;
       testVideoLoops.delete(switchId);
+      audioOnlyStreamer.stop(switchId);
       const pageIndex = Number.isInteger(Number(body.page_index)) ? Number(body.page_index) : null;
       if (pageIndex !== null) {
-        stopStreamsForPageChange(switchId);
+        stopDisplayStreams(switchId);
         udpSend(sw.ip, sw.port || config.listen_port || 34988, buildTelegramForDevice(
           sw.ump_device_id || 0x5d,
           sw.ump_frame_version || 0x0232,
@@ -474,6 +500,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
       const body = await readJsonBody(req);
       const oldLoop = testVideoLoops.get(switchId);
       if (oldLoop) oldLoop.stop = true;
+      audioOnlyStreamer.stop(switchId);
       fileVideoStreamer.stop(switchId);
       const frameRate = Math.min(10, Math.max(0.1, Number(body.fps) || 1));
       const loop = { stop: false, frame: 0 };
@@ -797,12 +824,39 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
       return respond(res, 400, { error: 'Missing edit_value, real_values, or value' });
     }
 
+    // --- POST /api/switch/:switchId/audio/stream ---
+    const audioStreamMatch = pathname.match(/^\/api\/switch\/([^/]+)\/audio\/stream$/);
+    if (method === 'POST' && audioStreamMatch) {
+      const switchId = decodeURIComponent(audioStreamMatch[1]);
+      const target = getSwitchTarget(switchId);
+      if (!target) return respond(res, 404, { error: `Device not found: ${switchId}` });
+      if (!audioTransport) return respond(res, 503, { error: 'Audio transport is unavailable' });
+      const body = await readJsonBody(req);
+      const source = body.source || body.url || body.path;
+      if (typeof source !== 'string' || source.trim() === '') {
+        return respond(res, 400, { error: 'Missing audio source URL or file path' });
+      }
+
+      stopDisplayStreams(switchId);
+      audioOnlyStreamer.start(switchId, {
+        source,
+        remoteHost: target.ip,
+        remotePort: target.port || config.listen_port || 34988,
+        deviceId: target.ump_device_id || 0x5d,
+        frameVersion: target.ump_frame_version || 0x0232,
+        volume: body.volume,
+        realtime: body.realtime === true,
+      });
+      return respond(res, 202, { ok: true, switch_id: switchId });
+    }
+
     // --- POST /api/switch/:switchId/audio/play ---
     const audioPlayMatch = pathname.match(/^\/api\/switch\/([^/]+)\/audio\/play$/);
     if (method === 'POST' && audioPlayMatch) {
       const switchId = decodeURIComponent(audioPlayMatch[1]);
       const target = getSwitchTarget(switchId);
       if (!target) return respond(res, 404, { error: `Device not found: ${switchId}` });
+      audioOnlyStreamer.stop(switchId);
       const body = await readJsonBody(req).catch(() => ({}));
       const telegram = buildTelegramForDevice(
         target.ump_device_id,
@@ -829,6 +883,7 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
       const target = getSwitchTarget(switchId);
       if (!target) return respond(res, 404, { error: `Device not found: ${switchId}` });
       const body = await readJsonBody(req).catch(() => ({}));
+      const remoteStopped = audioOnlyStreamer.stop(switchId);
       const telegram = buildTelegramForDevice(
         target.ump_device_id,
         target.ump_frame_version,
@@ -837,7 +892,9 @@ function createApiServer({ config, udpSend, waitForVideoAck, audioTransport, dis
           stopAlarm: Boolean(body.stop_alarm),
         })
       );
-      udpSend(target.ip, target.port || 34988, telegram);
+      if (!remoteStopped || body.stop_alarm || body.stop_normal === false) {
+        udpSend(target.ip, target.port || 34988, telegram);
+      }
       log.info(`API: Sent AudioStop to ${target.ip}:${target.port || 34988}`);
       return respond(res, 200, { ok: true, switch_id: switchId });
     }

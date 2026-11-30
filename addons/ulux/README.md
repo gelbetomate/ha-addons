@@ -494,6 +494,25 @@ the audio transport is available, the bridge sends UMP `AudioPlayRemote` first
 and then raw 22.05 kHz mono PCM frames (882 bytes every 20 ms) through UDP
 35000. Set `"audio": false` to disable that.
 
+For audio without video, enter an audio URL or an add-on-accessible file path in
+the device registry's **Audio only** field and start or stop it there. No
+additional u::lux configuration is required. The same operation is available
+through the HTTP API:
+
+```bash
+curl -X POST http://BRIDGE:8099/api/switch/SWITCH_ID/audio/stream \
+  -H "Content-Type: application/json" \
+  -d '{"source":"https://stream.technolovers.fm/house"}'
+
+curl -X POST http://BRIDGE:8099/api/switch/SWITCH_ID/audio/stop \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+Local files must be available inside the add-on container and are paced to
+their playback duration. Live URLs are read in real time; for a finite remote
+file, pass `"realtime": true` in the API request to pace playback.
+
 The **Big Buck Bunny + Audio** button streams the [Wikimedia Commons source
 file](https://commons.wikimedia.org/wiki/File:Big_buck_bunny_720p_5mb.webm)
 directly; it is not bundled with the add-on. The file is licensed under
@@ -521,8 +540,8 @@ noticeably less judder. Current playback is considered satisfactory overall.
 The timed report was made with the preceding 9 fps setting; the current 10 fps
 default has not been separately timed in the log.
 
-The audio conversion and transmission path is implemented, but playback of
-video audio on the u::lux has not yet been verified on-device.
+The audio-only streaming route and video-audio conversion path are implemented,
+but remote-stream playback on the u::lux has not yet been verified on-device.
 
 ---
 

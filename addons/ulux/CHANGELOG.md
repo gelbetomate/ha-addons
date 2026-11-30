@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.189
+
+- Add an independent audio-only UMP stream endpoint and playback controls to the
+  device registry UI.
+
 ## 0.5.188
 
 - Drain FFmpeg output until process exit when stopping a video stream, avoiding

@@ -3,6 +3,12 @@
 const { spawn } = require('child_process');
 const path = require('path');
 const { CODECS } = require('./audioCodec');
+const {
+  UMP_AUDIO_AMS_NET_ID,
+  UMP_AUDIO_BYTES_PER_FRAME,
+  UMP_AUDIO_DELAY_BETWEEN_FRAMES,
+  UMP_AUDIO_SEQUENCE_ID,
+} = require('./audio');
 const { createVideoErrorCard } = require('./ump/videoStream');
 const {
   buildAudioPlayRemoteMessage,
@@ -14,8 +20,6 @@ const {
 
 const DEFAULT_WIDTH = 176;
 const DEFAULT_HEIGHT = 184;
-const AUDIO_SEQUENCE_ID = 1;
-const AUDIO_AMS_NET_ID = Buffer.from([255, 255, 255, 255, 1, 1]);
 
 function createVideoStreamer({
   streamManager,
@@ -206,8 +210,8 @@ async function runVideo({
         codec: CODECS.PCM_22K,
         includeHeader: false,
         umpHeader: {
-          sequenceId: AUDIO_SEQUENCE_ID,
-          amsNetId: AUDIO_AMS_NET_ID,
+          sequenceId: UMP_AUDIO_SEQUENCE_ID,
+          amsNetId: UMP_AUDIO_AMS_NET_ID,
         },
       })
       : null;
@@ -221,9 +225,9 @@ async function runVideo({
         deviceId,
         frameVersion,
         buildAudioPlayRemoteMessage({
-          sequenceId: AUDIO_SEQUENCE_ID,
-          bytesPerFrame: 882,
-          delayBetweenFrames: 20000,
+          sequenceId: UMP_AUDIO_SEQUENCE_ID,
+          bytesPerFrame: UMP_AUDIO_BYTES_PER_FRAME,
+          delayBetweenFrames: UMP_AUDIO_DELAY_BETWEEN_FRAMES,
         }),
       );
       udpSend(remoteHost, remotePort, control);

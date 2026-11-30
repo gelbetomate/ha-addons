@@ -1,9 +1,13 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
 const test = require('node:test');
+const { PassThrough, Readable } = require('node:stream');
 const { buildUmpAudioDatagram } = require('../src/audio');
+const { createAudioStreamer } = require('../src/audioStreamer');
 const { buildAudioPlayRemoteMessage } = require('../src/ump/builder');
+const { MessageIds } = require('../src/ump/messageIds');
 
 test('remote audio keeps the video page visible at audible volume', () => {
   const message = buildAudioPlayRemoteMessage();
@@ -51,3 +55,162 @@ test('rejects invalid UMP audio header fields', () => {
     /6-byte Buffer/,
   );
 });
+
+test('streams audio-only PCM and sends UMP stop when the source ends', async () => {
+  const outbound = [];
+  const pcmChunks = [];
+  let senderStopped;
+  const stopped = new Promise((resolve) => {
+    senderStopped = resolve;
+  });
+  let senderOptions;
+  const streamer = createAudioStreamer({
+    audioTransport: {
+      createSender(options) {
+        senderOptions = options;
+        return {
+          start() {},
+          push(chunk) { pcmChunks.push(Buffer.from(chunk)); },
+          stop() { senderStopped(); },
+        };
+      },
+    },
+    audioPort: 35000,
+    udpSend(host, port, data) {
+      outbound.push({ host, port, data });
+    },
+    log: { debug() {}, info() {}, warning() {}, error() {} },
+    spawnProcess(command, args) {
+      assert.equal(command, 'ffmpeg');
+      assert.ok(args.includes('https://stream.example.test/radio'));
+      assert.equal(args.includes('-re'), false);
+      const child = new EventEmitter();
+      child.exitCode = null;
+      child.stdout = Readable.from([Buffer.alloc(882, 0x24)]);
+      child.stderr = new PassThrough();
+      child.kill = () => {};
+      child.stderr.end();
+      setTimeout(() => {
+        child.exitCode = 0;
+        child.emit('close', 0, null);
+      }, 20);
+      return child;
+    },
+  });
+
+  streamer.start('test-switch', {
+    source: 'https://stream.example.test/radio',
+    remoteHost: '192.0.2.1',
+    remotePort: 34988,
+    deviceId: 1,
+    frameVersion: 0x0232,
+  });
+  await withTimeout(stopped, 'Audio sender did not stop after EOF');
+
+  assert.equal(senderOptions.remoteHost, '192.0.2.1');
+  assert.equal(senderOptions.remotePort, 35000);
+  assert.equal(senderOptions.includeHeader, false);
+  assert.equal(senderOptions.umpHeader.sequenceId, 1);
+  assert.equal(senderOptions.umpHeader.amsNetId.length, 6);
+  assert.deepEqual(pcmChunks, [Buffer.alloc(882, 0x24)]);
+  assert.equal(outbound[0].port, 34988);
+  assert.equal(outbound[0].data.readUInt8(17), 0x99);
+  assert.equal(outbound.at(-1).data.readUInt8(17), MessageIds.AudioStop);
+});
+
+test('stopping an audio-only stream kills FFmpeg and sends AudioStop', async () => {
+  let resolveSpawned;
+  let senderStopped;
+  let killed = false;
+  const spawned = new Promise((resolve) => {
+    resolveSpawned = resolve;
+  });
+  const stopped = new Promise((resolve) => {
+    senderStopped = resolve;
+  });
+  const outbound = [];
+  const streamer = createAudioStreamer({
+    audioTransport: {
+      createSender() {
+        return {
+          start() {},
+          push() {},
+          stop() { senderStopped(); },
+        };
+      },
+    },
+    udpSend(host, port, data) {
+      outbound.push({ host, port, data });
+    },
+    log: { debug() {}, info() {}, warning() {}, error() {} },
+    spawnProcess() {
+      const child = new EventEmitter();
+      child.exitCode = null;
+      child.stdout = new PassThrough();
+      child.stderr = new PassThrough();
+      child.kill = () => {
+        killed = true;
+        child.exitCode = 143;
+        child.stdout.end();
+        child.stderr.end();
+        child.emit('close', 143, null);
+      };
+      resolveSpawned(child);
+      return child;
+    },
+  });
+
+  streamer.start('test-switch', {
+    source: 'https://stream.example.test/radio',
+    remoteHost: '192.0.2.1',
+    remotePort: 34988,
+    deviceId: 1,
+    frameVersion: 0x0232,
+  });
+  await withTimeout(spawned, 'FFmpeg did not start');
+  assert.equal(streamer.stop('test-switch'), true);
+  await withTimeout(stopped, 'Audio sender did not stop');
+
+  assert.equal(killed, true);
+  assert.equal(
+    outbound.filter((packet) => packet.data.readUInt8(17) === MessageIds.AudioStop).length,
+    1,
+  );
+  assert.equal(streamer.stop('test-switch'), false);
+});
+
+test('rejects unsupported audio URL schemes and paths outside add-on assets', () => {
+  const streamer = createAudioStreamer({
+    audioTransport: { createSender() {} },
+    udpSend() {},
+    log: { debug() {}, info() {}, warning() {}, error() {} },
+    spawnProcess() {
+      throw new Error('FFmpeg should not start for an invalid source');
+    },
+  });
+  const options = {
+    remoteHost: '192.0.2.1',
+    remotePort: 34988,
+    deviceId: 1,
+    frameVersion: 0x0232,
+  };
+
+  assert.throws(
+    () => streamer.start('test-switch', { ...options, source: 'file:///etc/passwd' }),
+    /HTTP or HTTPS/,
+  );
+  assert.throws(
+    () => streamer.start('test-switch', { ...options, source: '../README.md' }),
+    /inside the add-on assets directory/,
+  );
+});
+
+function withTimeout(promise, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), 3000);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}

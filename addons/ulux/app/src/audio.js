@@ -10,6 +10,10 @@ const {
 } = require('./audioCodec');
 
 const DEFAULT_AUDIO_PORT = 35000;
+const UMP_AUDIO_SEQUENCE_ID = 1;
+const UMP_AUDIO_AMS_NET_ID = Buffer.from([255, 255, 255, 255, 1, 1]);
+const UMP_AUDIO_BYTES_PER_FRAME = 882;
+const UMP_AUDIO_DELAY_BETWEEN_FRAMES = 20000;
 
 /**
  * Create the u::lux audio UDP transport.
@@ -242,5 +246,9 @@ function resolveSwitch(switches, senderIp) {
 module.exports = {
   createAudioTransport,
   DEFAULT_AUDIO_PORT,
+  UMP_AUDIO_SEQUENCE_ID,
+  UMP_AUDIO_AMS_NET_ID,
+  UMP_AUDIO_BYTES_PER_FRAME,
+  UMP_AUDIO_DELAY_BETWEEN_FRAMES,
   buildUmpAudioDatagram,
 };

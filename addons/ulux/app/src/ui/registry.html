@@ -271,10 +271,23 @@
 
     .device-actions {
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
       margin-top: 12px;
       padding-top: 12px;
       border-top: 1px solid var(--ha-border-soft);
+    }
+
+    .audio-source-input {
+      flex: 1 1 260px;
+      min-width: 180px;
+      padding: 8px;
+      border: 1px solid var(--ha-border-soft);
+      border-radius: 8px;
+      background: var(--ha-surface);
+      color: var(--ha-text-primary);
+      font-size: 12px;
     }
 
     button {
@@ -1116,6 +1129,11 @@
               <button class="btn-secondary btn-small" onclick="quickPlayVideo('${dev.switch_id}')">Centaur MPG</button>
               <button class="btn-secondary btn-small" title="Wikimedia Commons, CC BY-SA 4.0" onclick="quickPlayWikimediaVideo('${dev.switch_id}')">Big Buck Bunny + Audio</button>
             </div>
+            <div class="device-actions" style="flex-wrap: wrap;">
+              <input class="audio-source-input" type="text" aria-label="Audio source URL or file path" value="https://stream.technolovers.fm/house">
+              <button class="btn-secondary btn-small" onclick="quickPlayAudioOnly('${dev.switch_id}', this)">Audio only</button>
+              <button class="btn-secondary btn-small" onclick="quickStopAudioOnly('${dev.switch_id}')">Stop audio</button>
+            </div>
             <div class="device-actions" style="margin-top: 6px; padding-top: 6px; border-top: none;">
               <button class="btn-secondary btn-small" onclick="probeUmp('${dev.switch_id}')">Probe</button>
               <button class="btn-secondary btn-small" onclick="editDevice('${dev.switch_id}')">Edit</button>
@@ -1196,6 +1214,35 @@
           }),
         });
         showAlert('Chime sound command sent', 'success');
+      } catch (err) {
+        // error already handled in fetchJson
+      }
+    }
+
+    async function quickPlayAudioOnly(switchId, button) {
+      const source = button.parentElement.querySelector('.audio-source-input').value.trim();
+      if (!source) {
+        showAlert('Enter an audio stream URL or file path', 'error');
+        return;
+      }
+      try {
+        await fetchJson(`${API_BASE}/switch/${encodeURIComponent(switchId)}/audio/stream`, {
+          method: 'POST',
+          body: JSON.stringify({ source }),
+        });
+        showAlert('Audio-only stream started', 'success');
+      } catch (err) {
+        // error already handled in fetchJson
+      }
+    }
+
+    async function quickStopAudioOnly(switchId) {
+      try {
+        await fetchJson(`${API_BASE}/switch/${encodeURIComponent(switchId)}/audio/stop`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
+        showAlert('Audio stream stopped', 'success');
       } catch (err) {
         // error already handled in fetchJson
       }
