@@ -16,7 +16,7 @@ is documented in the [MQTT workplan](../../docs/ulux-mqtt-workplan.md).
 
 - Home Assistant OS oder Home Assistant Supervised mit Supervisor-Zugriff.
 - Ein u::lux Switch IP im selben lokalen Netzwerk.
-- UDP `34984` (Discovery), `34988` (UMP) und `35000` (Audio) sowie TCP
+- UDP `34984` (Discovery), `34988` (UMP) und `34980` (Audio) sowie TCP
   `10700` (Wyoming) erreichbar.
 
 ### Add-on installieren
@@ -43,7 +43,7 @@ switches: []
 listen_host: 0.0.0.0
 listen_port: 34988
 audio_host: 0.0.0.0
-audio_port: 35000
+audio_port: 34980
 audio_target_ip: 192.168.178.10
 assist_mic_high_sensitivity: true
 sensor_poll_interval_ms: 60000
@@ -66,6 +66,9 @@ wyoming_name: u::lux Assist Satellite
 api_port: 8099
 log_level: info
 ```
+
+UMP fixes the audio UDP port at `0x88A4` (`34980`). Older saved options using
+`35000` are normalized to `34980` by the bridge at startup.
 
 `stream.video_ack_timeout_ms` defaults to `150` for explicit video commands.
 HTTP snapshot uploads do not wait for per-chunk ACKs, so missing acknowledgements
@@ -106,7 +109,7 @@ UMP `AudioRecord`/`AudioPlayRemote`.
 ### Core Responsibilities
 
 - **UMP UDP Listener** (port 34988): Listens for existing UMP device/control traffic
-- **Audio UDP Listener** (port 35000 / `0x88A4`): Receives UMP microphone frames and sends UMP audio datagrams
+- **Audio UDP Listener** (port 34980 / `0x88A4`): Receives UMP microphone frames and sends UMP audio datagrams
 - **Active Discovery** (port 34984): Broadcasts discovery requests and collects u::lux responses
 - **Device Discovery**: Observes UDP traffic, extracts device info (MAC, IP, port, name)
 - **Persistent Registry** (`/data/registry.json`): Maintains canonical device list that survives restarts
@@ -506,7 +509,7 @@ file to make FFmpeg pace input according to its timestamps; live network
 streams should leave this unset. If the source contains an audio track and
 the audio transport is available, the bridge sends UMP `AudioPlayRemote` first
 and then raw 22.05 kHz mono PCM frames (882 bytes every 20 ms) through UDP
-35000. Set `"audio": false` to disable that.
+34980. Set `"audio": false` to disable that.
 
 The device registry has separate **Play MP3**, **Play Radio**, and **Stop audio**
 buttons. The MP3 test clip is bundled in the add-on. Configure the radio URL

@@ -9,6 +9,7 @@ const { createVideoStreamer, defaultVideoPath } = require('./fileVideo');
 const { createAudioStreamer, defaultAudioPath } = require('./audioStreamer');
 const { CODECS } = require('./audioCodec');
 const {
+  DEFAULT_AUDIO_PORT,
   UMP_AUDIO_AMS_NET_ID,
   UMP_AUDIO_BYTES_PER_FRAME,
   UMP_AUDIO_DELAY_BETWEEN_FRAMES,
@@ -163,7 +164,7 @@ function createApiServer({
     log,
     streamConfig: streamCfg,
     audioTransport,
-    audioPort: config.audio_port || 35000,
+    audioPort: config.audio_port || DEFAULT_AUDIO_PORT,
     requestVideoState: ({ switchId, deviceId, frameVersion, actorId }) => {
       const target = getSwitchTarget(switchId);
       if (!target) return;
@@ -187,7 +188,7 @@ function createApiServer({
   });
   const audioOnlyStreamer = providedAudioStreamer || createAudioStreamer({
     audioTransport,
-    audioPort: config.audio_port || 35000,
+    audioPort: config.audio_port || DEFAULT_AUDIO_PORT,
     udpSend,
     log,
   });
@@ -247,7 +248,7 @@ function createApiServer({
     const sender = sendAudio
       ? audioTransport.createSender({
         remoteHost: target.ip,
-        remotePort: config.audio_port || 35000,
+        remotePort: config.audio_port || DEFAULT_AUDIO_PORT,
         codec: CODECS.PCM_22K,
         includeHeader: false,
         umpHeader: {
@@ -1069,7 +1070,7 @@ function createApiServer({
 
       const micOn = body.mic_on === true;
       const targetIp = String(body.target_ip || config.audio_target_ip || '').trim();
-      const audioPort = config.audio_port || 35000;
+      const audioPort = config.audio_port || DEFAULT_AUDIO_PORT;
       const targetPort = Number(body.target_port ?? audioPort);
       if (!Number.isInteger(targetPort) || targetPort < 1 || targetPort > 65535) {
         return respond(res, 400, { error: 'target_port must be a valid UDP port' });

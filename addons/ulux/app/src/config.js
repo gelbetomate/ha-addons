@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { DEFAULT_AUDIO_PORT } = require('./audio');
 
 // Home Assistant passes add-on options as /data/options.json
 const OPTIONS_PATH = process.env.OPTIONS_PATH || '/data/options.json';
@@ -11,7 +12,7 @@ const DEFAULTS = {
   listen_host: '0.0.0.0',
   listen_port: 34988,
   audio_host: '0.0.0.0',
-  audio_port: 35000,
+  audio_port: DEFAULT_AUDIO_PORT,
   media_sources: {
     radio_url: 'https://stream.technolovers.fm/house',
     video_url: 'https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm',
@@ -68,21 +69,29 @@ const DEFAULTS = {
  * Deep-merges DEFAULTS with the options file so partial configs still work.
  * @returns {object} Resolved configuration
  */
-function loadConfig() {
+function loadConfig(optionsPath = OPTIONS_PATH) {
   let options = {};
 
-  if (fs.existsSync(OPTIONS_PATH)) {
+  if (fs.existsSync(optionsPath)) {
     try {
-      options = JSON.parse(fs.readFileSync(OPTIONS_PATH, 'utf8'));
+      options = JSON.parse(fs.readFileSync(optionsPath, 'utf8'));
     } catch (err) {
-      console.error(`Failed to parse options file at ${OPTIONS_PATH}:`, err.message);
+      console.error(`Failed to parse options file at ${optionsPath}:`, err.message);
       process.exit(1);
     }
   } else {
-    console.warn(`Options file not found at ${OPTIONS_PATH}, using defaults`);
+    console.warn(`Options file not found at ${optionsPath}, using defaults`);
   }
 
   const config = deepMerge(DEFAULTS, options);
+
+  if (config.audio_port !== DEFAULT_AUDIO_PORT) {
+    console.warn(
+      `u::lux UMP audio uses fixed UDP port ${DEFAULT_AUDIO_PORT} (0x88A4); ` +
+      `overriding configured port ${config.audio_port}`,
+    );
+    config.audio_port = DEFAULT_AUDIO_PORT;
+  }
 
   // Older options used a numeric gain; UMP recording only supports two sensitivity levels.
   if (

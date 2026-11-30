@@ -9,7 +9,7 @@ const {
   parseAudioDatagram,
 } = require('./audioCodec');
 
-const DEFAULT_AUDIO_PORT = 35000;
+const DEFAULT_AUDIO_PORT = 0x88A4;
 const UMP_AUDIO_SEQUENCE_ID = 1;
 const UMP_AUDIO_AMS_NET_ID = Buffer.from([255, 255, 255, 255, 1, 1]);
 const UMP_AUDIO_BYTES_PER_FRAME = 882;

@@ -4,6 +4,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const { CODECS } = require('./audioCodec');
 const {
+  DEFAULT_AUDIO_PORT,
   UMP_AUDIO_AMS_NET_ID,
   UMP_AUDIO_BYTES_PER_FRAME,
   UMP_AUDIO_DELAY_BETWEEN_FRAMES,
@@ -17,7 +18,7 @@ const {
 
 function createAudioStreamer({
   audioTransport,
-  audioPort = 35000,
+  audioPort = DEFAULT_AUDIO_PORT,
   udpSend,
   log,
   spawnProcess = spawn,

@@ -293,10 +293,11 @@ streaming from the switch. It is not a readable/requestable value.
 | 6 | MicrophoneHighSensitivity | Use the microphone's highest sensitivity; otherwise use normal sensitivity |
 | 5-0 | Reserved | Unused; set to `0` |
 
+The UMP specification assigns audio transfers UDP port `0x88A4` (`34980`).
 For recording, `IPAddress` is where the switch sends audio. Setting it to
 `255.255.255.255` broadcasts the audio to all participants. The bridge sends
 the configured `audio_target_ip`; incoming packets are received on the add-on's
-`audio_port` (default UDP `35000`). The
+UMP audio port `0x88A4` (UDP `34980`). The
 `MicrophoneSecurityID` is a required project-specific value intended to prevent
 unauthorized microphone use; a non-matching value prevents recording from
 starting. `RecordFilter` is not implemented and remains clear. The matching
@@ -351,7 +352,8 @@ playback additionally sets `NoAudioPage` (bit 3), because changing display
 pages stops active video. Both paths still require confirmation on the switch.
 
 Hardware test on add-on 0.5.182: FFmpeg produced audio and the bridge sent 1,177
-890-byte datagrams to UDP 35000, but the switch remained silent. The local
+890-byte datagrams to UDP 35000 (the old, incorrect destination port), but the
+switch remained silent. The local
 `AudioPlayLocal` Chime does play, so the switch's audio output works; the
 remaining issue is specific to `AudioPlayRemote` framing or stream handling.
 The control-message fields are now documented, but do not treat remote audio as
@@ -359,8 +361,9 @@ working until the exact UDP audio-header layout is confirmed and playback is
 verified on the switch.
 
 Hardware test on add-on 0.5.183: the video displayed but there was still no
-sound. The log shows 97 outgoing 890-byte audio datagrams to UDP 35000 and 888
-video datagrams to UDP 34988, with no send error. Both outputs pause for about
+sound. The log shows 97 outgoing 890-byte audio datagrams to UDP 35000 (the old,
+incorrect destination port) and 888 video datagrams to UDP 34988, with no send
+error. Both outputs pause for about
 five seconds in the captured interval, so the log does not establish continuous
 audio reception by the switch.
 
@@ -369,8 +372,7 @@ control message with the same field order and stream parameters, but its
 `XAMUmpTelegram` audio-stream encoder is commented out. The local
 `U--lux-node.js` example only sends video, and Node-RED's `UluxSoundStream`
 function is an empty stub; its hard-coded sound command is `AudioPlayLocal`.
-These examples validate the control message, not the UDP 35000 audio-frame
-format.
+These examples validate the control message, not the audio-frame format.
 
 ### Initialization details from independent implementations
 
@@ -881,7 +883,7 @@ toggle the display-active bit (`0x23000004` versus `0x23000000`).
 The microphone stream is directed, not broadcast by default: `AudioRecord`'s
 `IPAddress` determines the receiving host. Configure `audio_target_ip` as the
 reachable HA/add-on host address. Audio packets arrive on the add-on's
-`audio_port` (default UDP `35000`); the UMP control messages and key events
+UMP audio port `0x88A4` (UDP `34980`); the UMP control messages and key events
 continue to use UDP port `34988`.
 
 The tested V2.32 device is an exception to the generic RealValue description:

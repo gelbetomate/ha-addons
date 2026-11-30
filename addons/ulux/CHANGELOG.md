@@ -1,5 +1,11 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.195
+
+- Correct the UMP audio UDP port to the protocol-defined `0x88A4` (`34980`).
+- Migrate the previous default `35000` to `34980` so existing installations
+  send and receive audio on the switch's actual audio port.
+
 ## 0.5.194
 
 - Keep the optional microphone security ID unset by default so existing

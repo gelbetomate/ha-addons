@@ -226,7 +226,7 @@ class UluxDevice:
         mic_high_sensitivity: bool | None = None,
         speaker_on: bool = True,
         speaker_volume: int = 100,
-        target_port: int = 35000,
+        target_port: int = 34980,
     ) -> None:
         """Configure microphone recording and speaker volume through UMP."""
         payload = {

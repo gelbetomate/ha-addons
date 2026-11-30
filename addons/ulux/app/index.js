@@ -2,7 +2,7 @@
 
 const { loadConfig, persistRuntimeOptions } = require('./src/config');
 const { createUdpServer } = require('./src/udp');
-const { createAudioTransport } = require('./src/audio');
+const { createAudioTransport, DEFAULT_AUDIO_PORT } = require('./src/audio');
 const { createHaWebSocket } = require('./src/ha/websocket');
 const { createMqttClient } = require('./src/mqtt/client');
 const { createDispatcher } = require('./src/handlers/index');
@@ -122,7 +122,7 @@ async function main() {
     log,
     streamConfig: config.stream || {},
     audioTransport,
-    audioPort: config.audio_port || 35000,
+    audioPort: config.audio_port || DEFAULT_AUDIO_PORT,
     getCurrentPageIndex: (switchId) => {
       const device = registryStore.get(switchId);
       return device?.current_page ?? device?.ump_page_index ?? null;

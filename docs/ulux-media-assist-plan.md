@@ -37,7 +37,7 @@ Die Bridge bleibt der einzige Besitzer der UMP-/UDP-Kommunikation. Die Home-Assi
 
 - UMP-Steuerkanal: UDP `34988` fuer `AudioRecord`, `AudioPlayRemote`,
   `AudioVolume` und `AudioStop`.
-- Audio-Datenkanal: UDP `35000` fuer UMP-Datagramme mit 8-Byte
+- Audio-Datenkanal: UDP `34980` fuer UMP-Datagramme mit 8-Byte
   Stream-ID/AMSNetID-Header und 882 Bytes 22.05-kHz-Mono-PCM.
 - `AudioRecord` traegt die Ziel-IP, aber keinen Ziel-Port. Die Ziel-IP muss
   ueber `audio_target_ip` auf den erreichbaren HA-/Add-on-Host zeigen; der
@@ -45,7 +45,7 @@ Die Bridge bleibt der einzige Besitzer der UMP-/UDP-Kommunikation. Die Home-Assi
 - `AudioStop` mit `StopNormal` beendet sowohl normale Wiedergabe als auch
   Mikrofonaufnahme.
 
-Der Bridge-Audiotransport ist ein separater UDP-Socket auf Port `35000`. Er
+Der Bridge-Audiotransport ist ein separater UDP-Socket auf Port `34980`. Er
 dekodiert UMP-Aufnahmepakete sowie die weiterhin unterstuetzten generischen
 PCM-/A-Law-Formate. Wyoming nimmt fuer u::lux nur UMP-Stream-ID `1` an und
 sendet Lautsprecher-PCM mit demselben UMP-Streamheader zurueck.
@@ -178,7 +178,7 @@ am realen u::lux bestaetigt werden.
 - [x] Normalisierte Audioframes ueber einen bidirektionalen Bridge-WebSocket bereitstellen.
 - [ ] u::lux-Mikrofon als native HA-`assist_satellite`-Entitaet bereitstellen (Wyoming-Protokoll aktuell optional).
 - `assist_satellite` an die HA-Assist-Pipeline anbinden.
-- [x] Audioantwort ueber UDP `35000` ausgeben und vorher per UMP `AudioPlayRemote` freischalten.
+- [x] Audioantwort ueber UDP `34980` ausgeben und vorher per UMP `AudioPlayRemote` freischalten.
 - Aufnahme nach Abschluss, Timeout oder Stop-Taste sicher beenden.
 
 ### Phase 5: Music Assistant

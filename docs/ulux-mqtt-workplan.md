@@ -247,7 +247,7 @@ Voraussetzungen:
 - Docker Compose.
 - `network_mode: host` muss erhalten bleiben.
 - UDP `34984` fuer Discovery und `34988` fuer UMP muessen erreichbar sein.
-- Fuer Audio zusaetzlich UDP `35000`; fuer Wyoming-Assist TCP `10700`.
+- Fuer Audio zusaetzlich UDP `34980`; fuer Wyoming-Assist TCP `10700`.
 - Fuer MQTT muss der Broker vom Container aus erreichbar sein.
 
 Logs:

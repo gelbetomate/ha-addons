@@ -1,6 +1,6 @@
 {
   "name": "u::Lux UMP Bridge",
-  "version": "0.5.194",
+  "version": "0.5.195",
   "slug": "ulux",
   "description": "UDP bridge for u::Lux Switch IP devices. Receives UMP packets and publishes events to Home Assistant and/or MQTT.",
   "url": "https://github.com/gelbetomate/ha-addons/tree/main/addons/ulux",
@@ -16,7 +16,7 @@
     "listen_host": "0.0.0.0",
     "listen_port": 34988,
     "audio_host": "0.0.0.0",
-    "audio_port": 35000,
+    "audio_port": 34980,
     "media_sources": {
       "radio_url": "https://stream.technolovers.fm/house",
       "video_url": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Big_buck_bunny_720p_5mb.webm"

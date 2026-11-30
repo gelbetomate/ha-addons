@@ -45,7 +45,7 @@ test('Wyoming advertises UMP format, forwards microphone frames, and plays/stops
       listen_host: '127.0.0.1',
       wyoming_switch_id: 'device-1',
       switches: [],
-      audio_port: 35000,
+      audio_port: 34980,
       assist_speaker_volume: 70,
     },
     audioTransport,
@@ -101,7 +101,7 @@ test('Wyoming advertises UMP format, forwards microphone frames, and plays/stops
     await withTimeout(senderStarted, 'UMP output sender did not start');
 
     assert.equal(senderOptions.remoteHost, device.ip);
-    assert.equal(senderOptions.remotePort, 35000);
+    assert.equal(senderOptions.remotePort, 34980);
     assert.equal(senderOptions.codec, CODECS.PCM_22K);
     assert.equal(senderOptions.includeHeader, false);
     assert.deepEqual(senderOptions.umpHeader.amsNetId, UMP_AUDIO_AMS_NET_ID);

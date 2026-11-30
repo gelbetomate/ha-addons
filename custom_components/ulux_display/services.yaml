@@ -76,7 +76,7 @@ configure_audio:
       name: Audio target port
       description: Must match the add-on audio_port; AudioRecord does not carry a port.
       required: false
-      default: 35000
+      default: 34980
       selector:
         number:
           min: 1

@@ -3,6 +3,7 @@
 const net = require('net');
 const { CODECS } = require('./audioCodec');
 const {
+  DEFAULT_AUDIO_PORT,
   UMP_AUDIO_AMS_NET_ID,
   UMP_AUDIO_BYTES_PER_FRAME,
   UMP_AUDIO_DELAY_BETWEEN_FRAMES,
@@ -167,7 +168,7 @@ function createWyomingServer({
       };
       state.outputSender = audioTransport.createSender({
         remoteHost: device.ip,
-        remotePort: config.audio_port || 35000,
+        remotePort: config.audio_port || DEFAULT_AUDIO_PORT,
         codec: CODECS.PCM_22K,
         includeHeader: false,
         umpHeader: {

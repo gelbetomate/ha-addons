@@ -94,7 +94,7 @@ test('audio config API uses UMP AudioRecord, AudioStop, and AudioVolume messages
   const api = createApiServer({
     config: {
       api_port: apiPort,
-      audio_port: 35000,
+      audio_port: 34980,
       audio_target_ip: '192.0.2.40',
       assist_mic_security_id: 0x12345678,
       assist_mic_high_sensitivity: false,
@@ -181,7 +181,7 @@ test('audio WebSocket sends UMP playback control and UMP-framed audio packets', 
   const api = createApiServer({
     config: {
       api_port: apiPort,
-      audio_port: 35000,
+      audio_port: 34980,
       assist_speaker_volume: 60,
       listen_port: 34988,
       mode: {},
@@ -240,7 +240,7 @@ test('audio WebSocket sends UMP playback control and UMP-framed audio packets', 
     await waitFor(() => senderStarted);
 
     assert.equal(senderOptions.remoteHost, '192.0.2.25');
-    assert.equal(senderOptions.remotePort, 35000);
+    assert.equal(senderOptions.remotePort, 34980);
     assert.equal(senderOptions.codec, 4);
     assert.equal(senderOptions.includeHeader, false);
     assert.equal(senderOptions.umpHeader.sequenceId, 1);

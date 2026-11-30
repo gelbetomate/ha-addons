@@ -4,6 +4,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const { CODECS } = require('./audioCodec');
 const {
+  DEFAULT_AUDIO_PORT,
   UMP_AUDIO_AMS_NET_ID,
   UMP_AUDIO_BYTES_PER_FRAME,
   UMP_AUDIO_DELAY_BETWEEN_FRAMES,
@@ -27,7 +28,7 @@ function createVideoStreamer({
   log,
   streamConfig,
   audioTransport,
-  audioPort = 35000,
+  audioPort = DEFAULT_AUDIO_PORT,
   requestVideoState,
   getVideoState,
   getCurrentPageIndex,
@@ -105,7 +106,7 @@ async function runVideo({
   log,
   streamConfig,
   audioTransport,
-  audioPort = 35000,
+  audioPort = DEFAULT_AUDIO_PORT,
   filePath,
   source,
   remoteHost,

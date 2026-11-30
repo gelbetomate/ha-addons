@@ -3,19 +3,39 @@
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const test = require('node:test');
 const { PassThrough } = require('node:stream');
 const {
+  DEFAULT_AUDIO_PORT,
   buildUmpAudioDatagram,
   UMP_AUDIO_AMS_NET_ID,
 } = require('../src/audio');
 const { createAudioStreamer, defaultAudioPath } = require('../src/audioStreamer');
+const { loadConfig } = require('../src/config');
 const {
   buildAudioPlayRemoteMessage,
   buildAudioRecordMessage,
 } = require('../src/ump/builder');
 const { MessageIds } = require('../src/ump/messageIds');
 const { parseAudioDatagram } = require('../src/audioCodec');
+
+test('uses the UMP audio port and migrates legacy port settings', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ulux-audio-config-'));
+  const optionsPath = path.join(directory, 'options.json');
+  fs.writeFileSync(optionsPath, JSON.stringify({
+    audio_port: 35000,
+    ha: { token: 'test-token' },
+  }));
+  try {
+    assert.equal(DEFAULT_AUDIO_PORT, 34980);
+    assert.equal(loadConfig(optionsPath).audio_port, 34980);
+  } finally {
+    fs.unlinkSync(optionsPath);
+    fs.rmdirSync(directory);
+  }
+});
 
 test('bundles a non-empty MP3 test source', () => {
   assert.ok(fs.statSync(defaultAudioPath()).size > 0);
@@ -144,7 +164,7 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
         };
       },
     },
-    audioPort: 35000,
+    audioPort: 34980,
     udpSend(host, port, data) {
       outbound.push({ host, port, data });
       if (data.readUInt8(17) === MessageIds.AudioPlayRemote) {
@@ -186,7 +206,7 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
   await withTimeout(stopped, 'Audio sender did not stop after EOF');
 
   assert.equal(senderOptions.remoteHost, '192.0.2.1');
-  assert.equal(senderOptions.remotePort, 35000);
+  assert.equal(senderOptions.remotePort, 34980);
   assert.equal(senderOptions.includeHeader, false);
   assert.equal(senderOptions.umpHeader.sequenceId, 1);
   assert.equal(senderOptions.umpHeader.amsNetId.length, 6);

@@ -88,7 +88,7 @@ Die Medienanforderungen werden in drei technisch getrennte Pfade aufgeteilt:
 - **Video:** Eine externe URL oder Kameraquelle wird kontinuierlich dekodiert,
   auf den u::lux-VideoFrame skaliert und mit `VideoState`, `VideoStart`,
   VideoChunks, ACKs und `VideoStop` uebertragen.
-- **Audio:** Der Audiopfad laeuft getrennt ueber UDP 35000/35004. Video und
+- **Audio:** Der Audiopfad laeuft getrennt ueber UDP 34980. Video und
   Audio muessen bei der Tuerstation ueber eine gemeinsame Session gestartet,
   beendet und soweit moeglich zeitlich synchronisiert werden.
 
@@ -117,8 +117,8 @@ aber noch nicht den separaten ImageFrame-Nachweis.
 
 | Audiofunktion | Ziel | Protokoll/Pfad | Prioritaet |
 |---|---|---|---|
-| **Assist-Spracheingabe** | Der u::lux nimmt Sprachbefehle von Home Assistant entgegen, insbesondere Push-to-Talk ueber eine Taste | Wyoming TCP 10700 fuer Assist, Mikrofon-/PCM-Transport ueber UDP 35000 | P1 |
-| **Media Assistant** | Home Assistant steuert den u::lux als Audio-Ausgabegeraet fuer Radio, TTS, Chimes und Medien | HA `media_player`, Remote-Audio UDP 35000/35004, `ID_TEXT` fuer Metadaten | P1 |
+| **Assist-Spracheingabe** | Der u::lux nimmt Sprachbefehle von Home Assistant entgegen, insbesondere Push-to-Talk ueber eine Taste | Wyoming TCP 10700 fuer Assist, Mikrofon-/PCM-Transport ueber UDP 34980 | P1 |
+| **Media Assistant** | Home Assistant steuert den u::lux als Audio-Ausgabegeraet fuer Radio, TTS, Chimes und Medien | HA `media_player`, Remote-Audio UDP 34980, `ID_TEXT` fuer Metadaten | P1 |
 | **Türkommunikation** | Gegensprechen mit Video, Ton, Klingelereignis und Tueroeffner | SIP/RTP als externer Tuerstationspfad, Bridge-Kopplung zu u::lux Video und Audio | P2 |
 
 #### Assist-Spracheingabe
@@ -166,7 +166,7 @@ flowchart TD
     subgraph Bridge ["u::Lux UMP Bridge (Add-on & Standalone Docker)"]
         UDP_UMP["UDP 34988: UMP v2.43 Engine<br/>(Telemetrie, Tasten, Text, LED, Video)"]
         UDP_DISC["UDP 34984: Discovery / Sync Engine<br/>(ARP-Lookup, MAC-Suffix Seriennummer)"]
-        UDP_AUDIO["UDP 35000 / 35004: Audio Engine<br/>(PCM/G.711 Chimes, Intercom, PTT)"]
+        UDP_AUDIO["UDP 34980: Audio Engine<br/>(PCM/G.711 Chimes, Intercom, PTT)"]
         REGISTRY["/data/registry.json<br/>(Kanonischer Switch-Store)"]
         HTTP_API["HTTP REST API (Port 8099 / Ingress)<br/>(Web-UI Management & TestCenter)"]
         MQTT_GW["MQTT Client & Discovery Gateway<br/>(Node-RED & HA Auto-Discovery)"]
@@ -182,7 +182,7 @@ flowchart TD
     SW1 <-->|UDP 34988| UDP_UMP
     SW2 <-->|UDP 34988| UDP_UMP
     SW1 <-->|UDP 34984| UDP_DISC
-    SW2 <-->|UDP 35000 / 35004| UDP_AUDIO
+    SW2 <-->|UDP 34980| UDP_AUDIO
     
     Bridge <-->|HTTP REST & Web-UI| HA
     Bridge <-->|MQTT (Optional)| HA
@@ -200,8 +200,8 @@ flowchart TD
 | **MQTT Gateway** | ✅ Telemetrie, Sensor-, Value- und Command-Topics (`cmd/#`) vorhanden | ✅ **Befehls-Nomenklatur**: LED wird ausschließlich über `cmd/set_led` angesprochen; `cmd/led` ist kein unterstützter Pfad. |
 | **Display Rendering (`ulux_display`)** | ✅ Pillow-Engine, 2x Supersampling, 86x90 px Fenster, Widgets für Clock, DateTime, Weather, Climate, Media | 🔄 **GeekMagic v1.0.0 Backport (Option B)**: Pillow-Architektur behalten, Widgets & Helfer (`_cardfit.py`, `_textfit.py`, Jinja/HTML-Template-Ansatz) modernisieren. |
 | **Image Streaming** | ✅ Endpunkt `/api/display/image/:switchId` und HACS Stream-Page/Refresh-Rate Entities vorhanden | ⚠️ **Page-Triggered Streaming**: Automatisches Starten/Stoppen des Pillow-Streams beim Wechsel auf die konfigurierte Stream-Seite (Aktor 23). |
-| **Audio & Media** | ✅ Lokale Chimes (`ID_AUDIOPLAYLOCAL` `0x98`), Volume (`0x92`), Stop (`0x91`), Basis-`media_player` Plattform | 🔲 **Radio/Audio Streaming**: Dynamische Metadaten via `ID_TEXT` (`<TEXT.0>`), Audio-Transport via UDP 35000/35004.<br/>🔲 **Schalter-zu-Schalter Intercom**: Direktes Audio-Bridging zweier Schalter. |
-| **Voice Assist** | 🔲 Konzept & Portbelegung definiert (TCP 10700 Wyoming, UDP 35000) | 🔲 Wyoming-Satellit mit Push-to-Talk (PTT) Event-Triggering in der Bridge. |
+| **Audio & Media** | ✅ Lokale Chimes (`ID_AUDIOPLAYLOCAL` `0x98`), Volume (`0x92`), Stop (`0x91`), Basis-`media_player` Plattform | 🔲 **Radio/Audio Streaming**: Dynamische Metadaten via `ID_TEXT` (`<TEXT.0>`), Audio-Transport via UDP 34980.<br/>🔲 **Schalter-zu-Schalter Intercom**: Direktes Audio-Bridging zweier Schalter. |
+| **Voice Assist** | 🔲 Konzept & Portbelegung definiert (TCP 10700 Wyoming, UDP 34980) | 🔲 Wyoming-Satellit mit Push-to-Talk (PTT) Event-Triggering in der Bridge. |
 | **Tasten & Events** | ✅ Flankenerkennung `hit`, `make`, `break` via `ID_EVENT` (`0x51`) | ⚠️ **Dual-Triggering**: Schalter auf „Wert ändern“ sendet `EditValue` (`0x42`) statt `ID_EVENT`. HACS muss beide auswerten. |
 
 ---
@@ -274,7 +274,7 @@ flowchart TD
   - Sendername, Interpret und Titel ueber `ID_TEXT` anzeigen; Metadaten und
     Audio-Session muessen gemeinsam beendet werden.
 - [ ] **4.2 u::lux-zu-u::lux Intercom Cross-Connect (Use Case 6)**:
-  - Implementierung eines Audio-Bridge-Moduls in Node.js (UDP Port 35000 / 35004).
+  - Implementierung eines Audio-Bridge-Moduls in Node.js (UDP Port 34980).
   - Bei Auslösung eines Rufs (z. B. „Küche ruft Werkstatt“) Gong auf Zielgerät abspielen, Bidirektionalen PCM/G.711 Stream zwischen Schalter A und B vermitteln.
 - [ ] **4.2b Media Assistant als HA-Audioziel**:
   - Remote-Audio fuer Radio, TTS und Medien ueber die HA-`media_player`-
@@ -301,11 +301,11 @@ flowchart TD
     implementieren.
 - [ ] **5.1b Video + Audio Tuerstation (Use Case 4)**:
   - Video- und Audiostream gemeinsam auf einer konfigurierten Seite starten.
-  - Audio UDP 35000/35004 mit dem Video-Lifecycle koppeln und bei Stop,
+  - Audio UDP 34980 mit dem Video-Lifecycle koppeln und bei Stop,
     Seitenwechsel oder Standby sauber beenden.
 - [ ] **5.2 Wyoming Voice Assist Satellit (Use Case 7)**:
   - Bridge-Modul für Wyoming-Protokoll auf TCP Port 10700.
-  - Push-To-Talk (PTT): Taste gedrückt halten (`make`) startet Mikrofon-Streaming (UDP 35000), Loslassen (`break`) beendet Aufnahme und HA Voice antwortet über Schalterlautsprecher.
+  - Push-To-Talk (PTT): Taste gedrückt halten (`make`) startet Mikrofon-Streaming (UDP 34980), Loslassen (`break`) beendet Aufnahme und HA Voice antwortet über Schalterlautsprecher.
   - Assist-Sprachbefehle muessen auch bei aktiver Display-/Medienseite
     gestartet, abgebrochen und sauber beendet werden koennen.
 

@@ -247,7 +247,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                     mic_high_sensitivity=call.data.get("mic_high_sensitivity"),
                     speaker_on=call.data.get("speaker_on", True),
                     speaker_volume=call.data.get("speaker_volume", 100),
-                    target_port=call.data.get("target_port", 35000),
+                    target_port=call.data.get("target_port", 34980),
                 )
 
     hass.services.async_register(DOMAIN, "configure_audio", async_handle_configure_audio)
