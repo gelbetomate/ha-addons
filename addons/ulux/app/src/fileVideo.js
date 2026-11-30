@@ -196,11 +196,7 @@ async function runVideo({
       const output = chunk.toString();
       ffmpegErrorOutput = (ffmpegErrorOutput + output).slice(-8192);
       const message = output.trim();
-      const expectedShutdownError = state.stop &&
-        /broken pipe|error muxing a packet|error writing trailer|error closing file/i.test(output);
-      if (message && !expectedShutdownError) {
-        log.error(`FFmpeg for ${switchId}: ${message}`);
-      }
+      if (message) log.error(`FFmpeg for ${switchId}: ${message}`);
     });
     state.process = ffmpeg;
     const audioSender = audio && audioTransport
@@ -258,7 +254,7 @@ async function runVideo({
 
     let buffer = Buffer.alloc(0);
     for await (const chunk of ffmpeg.stdout) {
-      if (state.stop) break;
+      if (state.stop) continue;
       buffer = Buffer.concat([buffer, chunk]);
       let end;
       while ((end = findJpegEnd(buffer)) >= 0) {
@@ -301,9 +297,7 @@ async function runVideo({
       );
     }
     state.process = null;
-    if (!state.stop) {
-      await ffmpegClosed;
-    }
+    await ffmpegClosed;
     if (!state.stop && isHttpClientError(ffmpegErrorOutput)) {
       log.warning(`Video source returned HTTP 4XX for ${switchId}; displaying an error card`);
       await streamManager.streamImageToSwitch(switchId, {

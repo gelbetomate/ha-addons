@@ -83,6 +83,7 @@ test('a changed PageIndex stops an active file stream and cancels its frame', as
   let cancelCount = 0;
   let killed = false;
   let firstFrameSkippedSessionReset = null;
+  let streamedFrameCount = 0;
   const ffmpegErrors = [];
   const spawned = new Promise((resolve) => {
     resolveSpawned = resolve;
@@ -93,6 +94,7 @@ test('a changed PageIndex stops an active file stream and cancels its frame', as
   const streamer = createVideoStreamer({
     streamManager: {
       streamImageToSwitch(_switchId, options) {
+        streamedFrameCount += 1;
         firstFrameSkippedSessionReset = options.skipSessionReset;
         resolveFrameStarted();
         return new Promise((resolve) => {
@@ -121,7 +123,7 @@ test('a changed PageIndex stops an active file stream and cancels its frame', as
       child.stdio = [];
       child.kill = () => {
         killed = true;
-        child.stderr.write('Error muxing a packet: Broken pipe');
+        child.stdout.write(Buffer.from([0xFF, 0xD8, 0xFF, 0xD9]));
         child.stdout.end();
         child.stderr.end();
         child.exitCode = 143;
@@ -160,6 +162,7 @@ test('a changed PageIndex stops an active file stream and cancels its frame', as
   assert.equal(killed, true);
   assert.equal(cancelCount, 1);
   assert.equal(child.exitCode, 143);
+  assert.equal(streamedFrameCount, 1);
   assert.deepEqual(ffmpegErrors, []);
 });
 
