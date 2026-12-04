@@ -141,6 +141,7 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
   const outbound = [];
   const pcmChunks = [];
   const eventOrder = [];
+  const loggedErrors = [];
   let resolveSpawned;
   let senderStopped;
   const stopped = new Promise((resolve) => {
@@ -171,7 +172,12 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
         eventOrder.push('control-start');
       }
     },
-    log: { debug() {}, info() {}, warning() {}, error() {} },
+    log: {
+      debug() {},
+      info() {},
+      warning() {},
+      error(message) { loggedErrors.push(message); },
+    },
     spawnProcess(command, args) {
       assert.equal(command, 'ffmpeg');
       assert.ok(args.includes('https://stream.example.test/radio'));
@@ -205,6 +211,7 @@ test('streams audio-only PCM and sends UMP stop when the source ends', async () 
 
   await withTimeout(stopped, 'Audio sender did not stop after EOF');
 
+  assert.deepEqual(loggedErrors, []);
   assert.equal(senderOptions.remoteHost, '192.0.2.1');
   assert.equal(senderOptions.remotePort, 34980);
   assert.equal(senderOptions.includeHeader, false);

@@ -83,6 +83,7 @@ function createAudioStreamer({
     stop(key);
     active.set(key, state);
     runAudio(state, { audioTransport, audioPort, udpSend, log, spawnProcess })
+      .then(() => finish(state, false))
       .catch((err) => {
         if (!state.cancelled) log.error(`Audio stream failed for ${key}: ${err.message}`);
         finish(state, true);
@@ -202,7 +203,6 @@ async function runAudio(state, {
   });
 
   const result = await closed;
-  finish(state, false);
 
   if (!state.cancelled && (processError || result.code !== 0)) {
     const detail = processError?.message || ffmpegErrorOutput || `exit code ${result.code}`;

@@ -1,5 +1,9 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.205
+
+- Fix audio-only streams failing with `finish is not defined` when FFmpeg exits.
+
 ## 0.5.204
 
 - Support the UMP local-audio play flags, including keeping the video page
