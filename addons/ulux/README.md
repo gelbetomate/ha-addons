@@ -102,6 +102,31 @@ The bridge exposes a Wyoming satellite on TCP port `10700`. Connect it in Home A
 - **HTTP API** (`/api/registry/*`): REST endpoints for device CRUD
 - **MQTT Integration**: Optional MQTT topics for device management
 
+### GeekMagic HACS compatibility
+
+The bridge can expose each registered u::lux switch as a SmallTV Ultra-compatible
+HTTP target for the upstream GeekMagic HACS integration. GeekMagic continues to
+render views in Home Assistant and uploads its JPEG/PNG or animated GIF; the
+bridge forwards selected images to the u::lux over UMP at the configured stream
+resolution.
+
+To enable it, edit a switch in the bridge UI and set a unique **GeekMagic HTTP
+Port** (for example, `8101`). Then add a GeekMagic device in Home Assistant with
+the bridge host's IP and that port (for example, `192.168.1.20:8101`). Repeat
+with a different port for each switch. The endpoint is disabled when the field
+is empty. GeekMagic ports must be reachable from Home Assistant and must not
+conflict with the bridge API or another service. The bridge add-on uses host
+networking; standalone Docker should also use host networking.
+
+Static images are sent when GeekMagic selects them. GIF uploads are decoded by
+the existing FFmpeg video streamer and stop when the switch changes UMP page.
+The per-device in-memory image cache is limited to 50 MiB (25 MiB per upload)
+and is cleared when the bridge restarts.
+Only the custom-image theme is supported; GeekMagic brightness controls are
+reported as unsupported because u::lux has no display-brightness endpoint.
+This HTTP compatibility endpoint is unauthenticated, like the stock display
+firmware, so only enable it on a trusted network.
+
 `ulux_display.configure_audio` sends UMP `AudioRecord`/`AudioStop` and
 `AudioVolume` messages over UDP `34988`. The recording target IP is carried in
 `AudioRecord`; the destination UDP port is the add-on's `audio_port`. UMP

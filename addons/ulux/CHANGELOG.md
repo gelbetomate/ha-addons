@@ -1,5 +1,11 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.196
+
+- Add per-switch GeekMagic HACS compatibility endpoints, forwarding uploaded
+  images and GIF animations through the existing UMP streamers.
+- Expose a per-device HTTP port setting in the bridge UI and registry.
+
 ## 0.5.195
 
 - Correct the UMP audio UDP port to the protocol-defined `0x88A4` (`34980`).

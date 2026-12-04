@@ -24,6 +24,7 @@ function createDeviceRecord(data) {
     name: data.name || `u::Lux Switch (${data.switch_id})`,
     ip: data.ip || '',
     port: data.port || 34988,
+    geekmagic_port: data.geekmagic_port ?? null,
     discovery_port: data.discovery_port || 34984,
     mac_address: data.mac_address || data.switch_id || '',
     protocol_id: data.protocol_id || '',
@@ -94,6 +95,14 @@ function validateDeviceRecord(record) {
 
   if (record.port && (typeof record.port !== 'number' || record.port < 1 || record.port > 65535)) {
     errors.push('port must be a number between 1 and 65535');
+  }
+
+  if (
+    record.geekmagic_port !== null &&
+    record.geekmagic_port !== undefined &&
+    (!Number.isInteger(record.geekmagic_port) || record.geekmagic_port < 1 || record.geekmagic_port > 65535)
+  ) {
+    errors.push('geekmagic_port must be a number between 1 and 65535');
   }
 
   return {

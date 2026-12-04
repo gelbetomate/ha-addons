@@ -825,6 +825,11 @@
           <input type="number" id="devicePort" placeholder="34988" min="1" max="65535" value="34988">
         </div>
         <div class="form-group">
+          <label for="geekMagicPort">GeekMagic HTTP Port (optional)</label>
+          <input type="number" id="geekMagicPort" placeholder="e.g., 8101" min="1" max="65535">
+          <small style="color: #999; display: block; margin-top: 4px;">Use a unique TCP port per u::lux switch, then configure GeekMagic with the bridge IP and this port.</small>
+        </div>
+        <div class="form-group">
           <label for="deviceFrameVersion">UMP Frame Version</label>
           <input type="text" id="deviceFrameVersion" placeholder="2.32" value="2.32">
         </div>
@@ -1115,6 +1120,7 @@
             <div class="device-info">
               <strong>UMP port:</strong> ${dev.port || '34988'}
             </div>
+            ${dev.geekmagic_port ? `<div class="device-info"><strong>GeekMagic HTTP port:</strong> ${dev.geekmagic_port}</div>` : ''}
             <div class="device-info"><strong>Discovery port:</strong> ${dev.discovery_port || '34984'}</div>
             <div class="device-info"><strong>Frame version:</strong> ${formatFrameVersion(dev.ump_frame_version)}</div>
             <div class="device-info"><strong>UMP device ID:</strong> ${dev.ump_device_id ?? 'not set'}</div>
@@ -1341,6 +1347,7 @@
         document.getElementById('deviceSerialNumber').value = data.device.serial_number ?? '';
         document.getElementById('deviceIp').value = data.device.ip || '';
         document.getElementById('devicePort').value = data.device.port || 34988;
+        document.getElementById('geekMagicPort').value = data.device.geekmagic_port ?? '';
         document.getElementById('deviceFrameVersion').value = formatFrameVersion(data.device.ump_frame_version);
         document.getElementById('deviceUmpId').value = data.device.ump_device_id ?? '';
         openDeviceModal(true);
@@ -1545,6 +1552,8 @@
       const serialInput = document.getElementById('deviceSerialNumber').value.trim();
       const deviceIp = document.getElementById('deviceIp').value.trim();
       const devicePort = parseInt(document.getElementById('devicePort').value) || 34988;
+      const geekMagicPortInput = document.getElementById('geekMagicPort').value.trim();
+      const geekMagicPort = geekMagicPortInput === '' ? null : Number(geekMagicPortInput);
       const frameVersion = parseFrameVersion(document.getElementById('deviceFrameVersion').value);
       const serialNumber = serialInput === '' ? null : Number(serialInput);
 
@@ -1552,7 +1561,9 @@
         ? null
         : parseInt(document.getElementById('deviceUmpId').value);
 
-      if (!switchId || !deviceName || !deviceIp || (serialNumber !== null && (!Number.isInteger(serialNumber) || serialNumber < 1))) {
+      if (!switchId || !deviceName || !deviceIp
+        || (serialNumber !== null && (!Number.isInteger(serialNumber) || serialNumber < 1))
+        || (geekMagicPort !== null && (!Number.isInteger(geekMagicPort) || geekMagicPort < 1 || geekMagicPort > 65535))) {
         showAlert('Please fill in all required fields', 'error', 'deviceAlert');
         return;
       }
@@ -1561,13 +1572,13 @@
         if (UI_STATE.currentEditingDevice) {
           await fetchJson(`${API_BASE}/registry/devices/${encodeURIComponent(switchId)}`, {
             method: 'PUT',
-            body: JSON.stringify({ name: deviceName, ip: deviceIp, port: devicePort, ump_frame_version: frameVersion, ump_device_id: umpDeviceId, serial_number: serialNumber, serial_number_source: serialNumber === null ? null : 'configured' }),
+            body: JSON.stringify({ name: deviceName, ip: deviceIp, port: devicePort, geekmagic_port: geekMagicPort, ump_frame_version: frameVersion, ump_device_id: umpDeviceId, serial_number: serialNumber, serial_number_source: serialNumber === null ? null : 'configured' }),
           });
           showAlert('Device updated', 'success');
         } else {
           await fetchJson(`${API_BASE}/registry/devices`, {
             method: 'POST',
-            body: JSON.stringify({ switch_id: switchId, name: deviceName, ip: deviceIp, port: devicePort, ump_frame_version: frameVersion, ump_device_id: umpDeviceId, serial_number: serialNumber, serial_number_source: serialNumber === null ? null : 'configured' }),
+            body: JSON.stringify({ switch_id: switchId, name: deviceName, ip: deviceIp, port: devicePort, geekmagic_port: geekMagicPort, ump_frame_version: frameVersion, ump_device_id: umpDeviceId, serial_number: serialNumber, serial_number_source: serialNumber === null ? null : 'configured' }),
           });
           showAlert('Device added', 'success');
         }

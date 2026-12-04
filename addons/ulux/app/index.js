@@ -49,6 +49,7 @@ async function main() {
         name: sw.name || `u::lux ${sw.switch_id}`,
         ip: sw.ip || '',
         port: sw.port || 50000,
+        geekmagic_port: sw.geekmagic_port ?? null,
       });
     }
   }
@@ -66,6 +67,7 @@ async function main() {
   // Use a late-bound wrapper so we can wire dispatch → udpServer in one step.
   let dispatchFn = null;
   const discoveryRegistry = createDiscoveryRegistry(registryStore, log);
+  let apiServer = null;
 
   const discoveryScanner = createDiscoveryScanner({
     host: config.listen_host,
@@ -74,6 +76,7 @@ async function main() {
     switches: config.switches,
     onDevice: (device) => {
       discoveryRegistry.upsert(device);
+      apiServer?.syncGeekMagicTargets();
       if (config.mode.mqtt && config.mode.mqtt_discovery) {
         mqttClient?.publishDiscovery(device);
       }
@@ -174,10 +177,12 @@ async function main() {
       try {
         if (action === 'add_device' || action === 'update_device') {
           const device = store.upsert(payload);
+          apiServer?.syncGeekMagicTargets();
           log.info(`MQTT: registered device "${device.switch_id}"`);
         } else if (action === 'delete_device') {
           if (payload.switch_id) {
             store.remove(payload.switch_id);
+            apiServer?.syncGeekMagicTargets();
             log.info(`MQTT: deleted device "${payload.switch_id}"`);
           }
         }
@@ -225,7 +230,7 @@ async function main() {
 
   // --- HTTP API server ---
   // Allows the u::lux Display integration to delegate image streaming to the bridge.
-  const apiServer = createApiServer({
+  apiServer = createApiServer({
     config,
     udpSend: udpServer.send,
     audioTransport,
@@ -250,6 +255,7 @@ async function main() {
     audioTransport.stop();
     wyomingServer.stop();
     assistSession.stopAll();
+    apiServer?.close();
     try {
       registryStore.save();
       log.info('Registry saved successfully');

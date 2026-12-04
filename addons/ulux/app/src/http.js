@@ -7,6 +7,7 @@ const path = require('path');
 const { createStreamManager } = require('./ump/videoStream');
 const { createVideoStreamer, defaultVideoPath } = require('./fileVideo');
 const { createAudioStreamer, defaultAudioPath } = require('./audioStreamer');
+const { createGeekMagicServerManager } = require('./geekmagic');
 const { CODECS } = require('./audioCodec');
 const {
   DEFAULT_AUDIO_PORT,
@@ -190,6 +191,45 @@ function createApiServer({
     audioTransport,
     audioPort: config.audio_port || DEFAULT_AUDIO_PORT,
     udpSend,
+    log,
+  });
+  const geekMagicServers = createGeekMagicServerManager({
+    getDevices: () => discoveryRegistry?.getStore?.()?.getAll?.() || [],
+    reservedPorts: [apiPort, config.wyoming_port || 10700],
+    displayImage: async (device, image) => {
+      const target = getSwitchTarget(device.switch_id);
+      if (!target?.ip) throw new Error(`No IP address configured for ${device.switch_id}`);
+      stopDisplayStreams(device.switch_id);
+      await displayStreamManager.streamImageToSwitch(device.switch_id, {
+        source: { buffer: image.buffer },
+        remoteHost: target.ip,
+        remotePort: target.port || config.listen_port || 34988,
+        deviceId: target.ump_device_id || 0x5d,
+        frameVersion: target.ump_frame_version || 0x0232,
+        udpSend,
+        log,
+        width: streamCfg.width || 176,
+        height: streamCfg.height || 184,
+        actorId: streamCfg.actor_id || 1,
+        linesPerPacket: streamCfg.lines_per_packet || 4,
+        interPacketDelayMs: streamCfg.inter_packet_delay_ms ?? 1,
+        waitForAck: false,
+      });
+    },
+    displayAnimation: (device, image) => {
+      const target = getSwitchTarget(device.switch_id);
+      if (!target?.ip) throw new Error(`No IP address configured for ${device.switch_id}`);
+      stopDisplayStreams(device.switch_id);
+      fileVideoStreamer.start(device.switch_id, {
+        filePath: image.filePath,
+        remoteHost: target.ip,
+        remotePort: target.port || config.listen_port || 34988,
+        deviceId: target.ump_device_id || 0x5d,
+        frameVersion: target.ump_frame_version || 0x0232,
+        loop: true,
+        audio: false,
+      });
+    },
     log,
   });
   function startAudioOnlyStream(switchId, target, source, options = {}) {
@@ -1205,6 +1245,7 @@ function createApiServer({
       try {
         const device = discoveryRegistry.registerDevice(payload);
         registryStore.save();
+        geekMagicServers.sync();
         autoProbeDevice(device);
         if (config.mode.mqtt && config.mode.mqtt_discovery && device.mqtt_discovery) {
           mqttClient?.publishDiscovery(device);
@@ -1231,6 +1272,7 @@ function createApiServer({
       try {
         const devices = payload.devices.map((device) => discoveryRegistry.registerDevice(device));
         registryStore.save();
+        geekMagicServers.sync();
         devices.forEach(autoProbeDevice);
         log.info(`HTTP API: imported ${devices.length} devices`);
         return respond(res, 200, { devices });
@@ -1258,6 +1300,7 @@ function createApiServer({
       try {
         const device = discoveryRegistry.registerDevice({ ...payload, switch_id: switchId });
         registryStore.save();
+        geekMagicServers.sync();
         autoProbeDevice(device);
         if (config.mode.mqtt && config.mode.mqtt_discovery) {
           if (device.mqtt_discovery) mqttClient?.publishDiscovery(device);
@@ -1338,6 +1381,7 @@ function createApiServer({
       }
 
       const removed = discoveryRegistry.unregisterDevice(switchId);
+      geekMagicServers.sync();
       if (!removed) {
         return respond(res, 404, { error: `Device not found: ${switchId}` });
       }
@@ -1475,6 +1519,7 @@ function createApiServer({
 
   return {
     start() {
+      geekMagicServers.sync();
       server.listen(apiPort, '0.0.0.0', () => {
         log.info(`HTTP API server listening on port ${apiPort}`);
         setTimeout(() => {
@@ -1491,7 +1536,11 @@ function createApiServer({
       });
     },
     close() {
+      geekMagicServers.close();
       server.close();
+    },
+    syncGeekMagicTargets() {
+      geekMagicServers.sync();
     },
   };
 }
