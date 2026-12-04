@@ -149,7 +149,7 @@ die Bridge. Damit ergeben sich folgende Zuordnungen:
 | Active | Unterstützt: Standby/Aktivieren über u::lux `ID_ACTIVATE`; stoppt beim Ausschalten laufende Streams. |
 | Animations | Unterstützt: GeekMagic rendert GIFs; die Bridge streamt diese über FFmpeg/UMP. |
 | Display, Refresh Display, Next/Previous Screen | Benutzerdefinierte Views werden von GeekMagic gerendert und als Bild/GIF hochgeladen. Next/Previous ändern die View-Auswahl in GeekMagic, nicht die physische u::lux-Seite. |
-| View Cycling und View Cycle Interval | Werden von GeekMagic in Home Assistant ausgeführt; jedes neue Bild wird an die Bridge übertragen. |
+| View Cycling und View Cycle Interval | Werden von GeekMagic in Home Assistant ausgeführt; jedes neue Bild wird an die Bridge übertragen. Beim View-Wechsel beendet die Bridge den vorherigen GIF-Stream und zeigt die nächste View. |
 | Refresh Interval, Display Rotation, Image Quality | GeekMagic wendet diese Einstellungen beim Rendern/Übertragen an; die Bridge verarbeitet das resultierende Bild. |
 | Status, Display Preview | Status/Preview stammen aus GeekMagic; die Bridge beantwortet die Geräteabfragen und liefert hochgeladene Bilder aus. |
 | Storage Free/Used | `/space.json` meldet die Bildzwischenspeicherung der Bridge im Arbeitsspeicher, nicht Flash-Speicher im u::lux. |
@@ -161,6 +161,9 @@ Damit sind View-Wechsel, Aktualisierung, Rotation, Qualität und Animations-
 Optionen nutzbar, ohne sie als zusätzliche u::lux-Befehle zu simulieren.
 Helligkeit, integrierte GeekMagic-Themes und Reboot bleiben explizit
 nicht unterstützt, statt einen nicht vorhandenen Hardwareeffekt vorzutäuschen.
+Soll eine Animation länger laufen, View Cycling deaktivieren oder das
+View-Cycle-Intervall entsprechend verlängern; GIFs werden bis zum nächsten
+Bildwechsel geloopt.
 
 - Nur der Custom-Image-Modus ist implementiert. u::lux hat keine entsprechende
   GeekMagic-Display-Helligkeitsfunktion; solche Anfragen werden ausdrücklich

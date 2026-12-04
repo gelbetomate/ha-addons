@@ -125,6 +125,8 @@ address reachable from Home Assistant.
 
 Static images are sent when GeekMagic selects them. GIF uploads are decoded by
 the existing FFmpeg video streamer and stop when the switch changes UMP page.
+GeekMagic View Cycling also stops the current GIF when it selects the next
+view; disable cycling or increase its interval to let an animation run longer.
 The per-device in-memory image cache is limited to 50 MiB (25 MiB per upload)
 and is cleared when the bridge restarts.
 Only the custom-image theme is supported. GeekMagic's Active switch maps
