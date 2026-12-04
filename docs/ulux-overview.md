@@ -20,9 +20,9 @@ Physical u::lux Switch IP
                │ HTTP (localhost:8099)
 ┌──────────────▼──────────────────┐
 │   u::lux Display Integration    │
-│   • PIL rendering               │
+│   • PIL rendering (176x184)     │
 │   • HA entities & services      │
-│   • Config flow with discovery   │
+│   • Config flow with discovery  │
 └─────────────────────────────────┘
 ```
 

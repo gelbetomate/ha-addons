@@ -12,31 +12,29 @@ is documented in the [MQTT workplan](../../docs/ulux-mqtt-workplan.md).
 
 ## Installation
 
-### Voraussetzungen
+### Prerequisites
 
-- Home Assistant OS oder Home Assistant Supervised mit Supervisor-Zugriff.
-- Ein u::lux Switch IP im selben lokalen Netzwerk.
-- UDP `34984` (Discovery), `34988` (UMP) und `34980` (Audio) sowie TCP
-  `10700` (Wyoming) erreichbar.
+- Home Assistant OS or Home Assistant Supervised with Supervisor access (or standalone Docker with `network_mode: host`).
+- A u::lux Switch IP on the same local network.
+- UDP `34984` (Discovery), `34988` (UMP), and `34980` (Audio) as well as TCP `10700` (Wyoming) reachable.
 
-### Add-on installieren
+### Install the Add-on
 
-1. **Einstellungen → Add-ons → Add-on Store** öffnen.
-2. Drei-Punkte-Menü → **Repositories** auswählen.
-3. Dieses Repository hinzufügen:
+1. Open **Settings → Add-ons → Add-on Store**.
+2. Open the three-dot menu → **Repositories**.
+3. Add this repository:
 
    ```text
    https://github.com/gelbetomate/ha-addons
    ```
 
-4. **u::Lux UMP Bridge** installieren.
-5. Add-on starten und **Beim Start starten** aktivieren.
-6. Über **Open Web UI** die Bridge-Oberfläche öffnen.
+4. Install **u::Lux UMP Bridge**.
+5. Start the add-on and enable **Start on boot**.
+6. Open the bridge interface via **Open Web UI**.
 
-Die Oberfläche ist im Add-on-Modus über **Open Web UI** erreichbar. Bei einem
-Standalone-Docker ist sie unter `http://<docker-host>:8099/` erreichbar.
+In add-on mode, the UI is reachable via **Open Web UI** (Ingress). In standalone Docker mode, it is available at `http://<docker-host>:8099/`.
 
-### Empfohlene Erstkonfiguration
+### Recommended Initial Configuration
 
 ```yaml
 switches: []
@@ -74,35 +72,21 @@ UMP fixes the audio UDP port at `0x88A4` (`34980`). Older saved options using
 HTTP snapshot uploads do not wait for per-chunk ACKs, so missing acknowledgements
 cannot slow down the snapshot stream.
 
-Im Supervisor-Betrieb wird `SUPERVISOR_TOKEN` automatisch in den Node-Prozess
-übernommen und für den Home-Assistant-Core-WebSocket-Proxy verwendet. Ein
-manueller Long-Lived Access Token ist nur außerhalb des Supervisor-Kontexts
-nötig. Tokens niemals committen. MQTT kann zusätzlich aktiviert werden, ersetzt
-aber nicht die HA-Core-WebSocket-Verbindung.
+In Supervisor mode, `SUPERVISOR_TOKEN` is passed into the Node.js process automatically and used for the Home Assistant Core WebSocket connection. A manual long-lived access token is only required outside Supervisor. Never commit tokens. MQTT can be enabled alongside HA events, but does not replace the HA Core WebSocket connection when `mode.ha_events` or `mode.ha_device_management` is enabled.
 
-### Erstprüfung
+### Initial Verification
 
-1. Im Add-on-Log `HA WebSocket authenticated successfully` prüfen.
-2. In der Bridge-UI **Discovery → Scan now** ausführen.
-3. Das Gerät in **Registered Devices** importieren.
-4. **Probe** ausführen und Frame-Version, UMP Device ID und PageCount prüfen.
-5. Eine Taste drücken und die Registry-/HA-Ereignisse kontrollieren.
+1. Check the add-on log for `HA WebSocket authenticated successfully`.
+2. In the bridge UI, run **Discovery → Scan now**.
+3. Import the switch into **Registered Devices**.
+4. Run **Probe** and verify Frame Version, UMP Device ID, and PageCount.
+5. Press a key on the switch and check the registry and Home Assistant events.
 
-Die Bridge-UI dient hauptsächlich Einrichtung und Diagnose. Live-Zustände
-werden in Home Assistant über `ulux_sensor`, `ulux_event`, `ulux_key` und
-`ulux_led` verarbeitet.
+The bridge UI is primarily for setup and diagnostics. Live states are handled in Home Assistant via `ulux_sensor`, `ulux_state`, `ulux_event`, `ulux_key`, `ulux_key_action`, `ulux_page`, `ulux_led`, and `ulux_value`.
 
 ### Wyoming Assist (optional)
 
-Die Bridge stellt Wyoming auf TCP-Port `10700` bereit. In Home Assistant über
-**Einstellungen → Geräte & Dienste → Integration hinzufügen → Wyoming Protocol**
-verbinden. Bei mehreren Geräten `wyoming_switch_id` setzen. Für
-Mikrofonaufnahme muss `audio_target_ip` die im Netzwerk erreichbare IP des
-HA-/Add-on-Hosts sein. `assist_mic_security_id` ist ebenfalls nur dafür nötig;
-setze sie dann exakt auf die im u::lux-Projekt konfigurierte
-MicrophoneSecurityID. Beide Optionen können für Wiedergabe-Tests wie den
-mitgelieferten MP3-Test leer bleiben. Wyoming verwendet 22.05-kHz-Mono-PCM und
-UMP `AudioRecord`/`AudioPlayRemote`.
+The bridge exposes a Wyoming satellite on TCP port `10700`. Connect it in Home Assistant via **Settings → Devices & Services → Add Integration → Wyoming Protocol**. If you have multiple devices, set `wyoming_switch_id`. For microphone recording, `audio_target_ip` must be the reachable IP address of the HA / add-on host, and `assist_mic_security_id` must match the `MicrophoneSecurityID` configured in your u::lux project. Both options can remain empty for playback-only tests such as the bundled MP3 test. Wyoming uses 22.05 kHz mono PCM and UMP `AudioRecord`/`AudioPlayRemote`.
 
 ## What It Does
 
@@ -113,7 +97,7 @@ UMP `AudioRecord`/`AudioPlayRemote`.
 - **Active Discovery** (port 34984): Broadcasts discovery requests and collects u::lux responses
 - **Device Discovery**: Observes UDP traffic, extracts device info (MAC, IP, port, name)
 - **Persistent Registry** (`/data/registry.json`): Maintains canonical device list that survives restarts
-- **Image Streaming**: Encodes PIL images and streams via UDP to switches
+- **Image Streaming**: Converts uploaded base64 PNG/images and FFmpeg video frames to RGB565 and streams via UDP to switches
 - **Web UI** (port 8099): Standalone device management interface
 - **HTTP API** (`/api/registry/*`): REST endpoints for device CRUD
 - **MQTT Integration**: Optional MQTT topics for device management
@@ -195,13 +179,19 @@ Manage devices via:
    - Delete devices
    - Discovery tab: import observed devices in bulk
 
-2. **HTTP API** (`/api/registry/*`)
-   - `GET /api/registry/devices` — list all
-   - `GET /api/registry/devices/:switchId` — get one
-   - `POST /api/registry/devices` — create/update
-   - `PUT /api/registry/devices/:switchId` — update
-   - `DELETE /api/registry/devices/:switchId` — delete
+2. **HTTP API** (`/api/*`)
+   - `GET /api/registry/devices` — list all registered devices
+   - `GET /api/registry/devices/:switchId` — get one device
+   - `POST /api/registry/devices` — create/update a device
+   - `PUT /api/registry/devices/:switchId` — update a device
+   - `POST /api/registry/import` — bulk import devices
+   - `DELETE /api/registry/devices/:switchId` — delete a device
+   - `GET /api/discovery/devices` & `POST /api/discovery/scan` — discovery list & active scan
+   - `POST /api/display/image/:switchId` — stream a base64 image frame
    - `POST /api/display/video/:switchId` — stream a local video file or network URL
+   - `POST /api/display/test-video/:switchId` & `POST /api/display/stream/:switchId/stop` — video test & stream stop
+   - `POST /api/switch/:switchId/{page,activate,led,text,value,ump/raw,audio/*}` — switch control & audio
+   - `WS /api/audio/ws/:switchId?mode=receive|send|duplex` — bidirectional PCM audio bridge
 
 3. **MQTT Topics** (if enabled)
    - `<base_topic>/registry/add_device` — create/update
@@ -217,7 +207,7 @@ The bridge is configured via `options.json` in Supervisor. Key options:
 ```json
 {
   "switches": [
-    { "name": "Kitchen", "switch_id": "00:11:22:33:44:55", "ip": "192.168.1.100", "port": 50000 }
+    { "name": "Kitchen", "switch_id": "00:11:22:33:44:55", "ip": "192.168.1.100", "port": 34988 }
   ],
   "listen_host": "0.0.0.0",
   "listen_port": 34988,
@@ -264,30 +254,22 @@ The bridge is configured via `options.json` in Supervisor. Key options:
   - Use this only instead of automatic HACS device creation for the same switches.
   - Publishes IP, serial number, and protocol ID sensors.
 
-MQTT bleibt dabei eine zusätzliche Schnittstelle für Node-RED und andere
-Systeme. Die geplante Discovery-Deduplizierung unterdrückt MQTT-Geräte, wenn
-ein Switch bereits über `ulux_display` mit Home Assistant verknüpft ist.
+MQTT remains an optional parallel interface for Node-RED and other external systems. When `mode.mqtt_discovery` is used, deduplication with `ulux_display` (`linked_entry_id`) is planned so switches linked to `ulux_display` are not duplicated.
 
-Der MQTT-Reiter der Bridge-Oberfläche kann die HA-/MQTT-Modi und Brokerdaten
-ändern und persistent speichern. Im Add-on-Modus wird `/data/options.json`
-verwendet, im Standalone-Modus `options.json`. Mögliche Modi sind HA-only,
-MQTT-only und Parallelbetrieb.
+The **MQTT** tab in the bridge UI can update and persist the HA/MQTT mode flags and broker credentials. Add-on mode persists to `/data/options.json`; standalone mode uses `options.json`. Supported operating modes are HA-only, MQTT-only, and parallel operation.
 
 ### Standalone Docker
 
-Im Verzeichnis `addons/ulux`:
+In the `addons/ulux` directory:
 
 ```powershell
 Copy-Item options.example.json options.json
-# options.json anpassen
+# Edit options.json (switch IPs, MQTT settings, HA URL/token, audio_target_ip)
 docker compose up -d --build
 docker compose logs -f ulux-bridge
 ```
 
-Die Bridge-Oberfläche ist anschließend unter
-`http://<docker-host>:8099/` verfügbar. `network_mode: host` darf in
-`docker-compose.yml` nicht entfernt werden, da u::lux Discovery und UMP UDP
-verwenden.
+The bridge UI will then be reachable at `http://<docker-host>:8099/`. Do not remove `network_mode: host` from `docker-compose.yml`, because u::lux discovery and UMP rely on UDP broadcasts and host networking.
 
 ### Minimal Configuration Profiles
 
@@ -302,10 +284,12 @@ Use this if you manage devices via the bridge UI and Home Assistant integration,
   "switches": [],
   "listen_host": "0.0.0.0",
   "listen_port": 34988,
-  "control_flags": 0,
+  "control_flags": 3204976671,
   "mode": {
-    "ha_events": false,
-    "mqtt": false
+    "ha_events": true,
+    "ha_device_management": true,
+    "mqtt": false,
+    "mqtt_discovery": false
   },
   "ha": {
     "ws_url": "ws://supervisor/core/websocket",
@@ -319,10 +303,12 @@ Use this if you manage devices via the bridge UI and Home Assistant integration,
     "base_topic": "ulux"
   },
   "stream": {
-    "width": 86,
-    "height": 90,
+    "width": 176,
+    "height": 184,
+    "actor_id": 1,
     "lines_per_packet": 4,
-    "inter_packet_delay_ms": 5
+    "inter_packet_delay_ms": 1,
+    "max_fps": 10
   },
   "api_port": 8099,
   "log_level": "info"
@@ -330,8 +316,9 @@ Use this if you manage devices via the bridge UI and Home Assistant integration,
 ```
 
 Notes:
-- `ha_events` is optional and can stay `false` unless you explicitly need `ulux_event`/`ulux_raw` events in HA.
-- `switches` can stay empty; devices are managed via persistent registry and discovery.
+- `mode.ha_events: true` is recommended when using the `ulux_display` HA integration so `ulux_page`, `ulux_sensor`, `ulux_event`, `ulux_key`, and `ulux_led` arrive immediately.
+- Legacy `86x90` single-tile stream settings are automatically migrated to `176x184` full-screen on startup.
+- `switches` can stay empty; devices are managed via the persistent registry and discovery.
 
 #### Profile B: HA Integration + MQTT Commands/Events
 
@@ -344,15 +331,17 @@ Use this when you also want MQTT topics for commands and registry management.
       "name": "Living Room",
       "switch_id": "00:11:22:33:44:55",
       "ip": "192.168.1.100",
-      "port": 50000
+      "port": 34988
     }
   ],
   "listen_host": "0.0.0.0",
   "listen_port": 34988,
-  "control_flags": 0,
+  "control_flags": 3204976671,
   "mode": {
-    "ha_events": false,
-    "mqtt": true
+    "ha_events": true,
+    "ha_device_management": true,
+    "mqtt": true,
+    "mqtt_discovery": false
   },
   "ha": {
     "ws_url": "ws://supervisor/core/websocket",
@@ -366,10 +355,12 @@ Use this when you also want MQTT topics for commands and registry management.
     "base_topic": "ulux"
   },
   "stream": {
-    "width": 86,
-    "height": 90,
+    "width": 176,
+    "height": 184,
+    "actor_id": 1,
     "lines_per_packet": 4,
-    "inter_packet_delay_ms": 5
+    "inter_packet_delay_ms": 1,
+    "max_fps": 10
   },
   "api_port": 8099,
   "log_level": "info"
@@ -377,7 +368,7 @@ Use this when you also want MQTT topics for commands and registry management.
 ```
 
 Notes:
-- `switches` is strongly recommended for MQTT command topics (`<base_topic>/<switch_id>/cmd/...`).
+- Per-switch MQTT command topics (`<base_topic>/<device_key>/cmd/...`) use the device's `serial_number` (or `serial_number_candidate`, falling back to `unresolved`).
 - If your broker requires auth, set `mqtt.username` and `mqtt.password`.
 
 ---
@@ -423,7 +414,7 @@ Response:
       "switch_id": "00:11:22:33:44:55",
       "name": "Kitchen Display",
       "ip": "192.168.1.100",
-      "port": 50000,
+      "port": 34988,
       "online_status": "online",
       "last_seen": "2026-05-08T19:42:03.123Z",
       "discovered_at": "2026-05-08T19:41:00.000Z",
@@ -451,7 +442,7 @@ Content-Type: application/json
   "switch_id": "00:11:22:33:44:55",
   "name": "Kitchen Display",
   "ip": "192.168.1.100",
-  "port": 50000
+  "port": 34988
 }
 ```
 
@@ -476,7 +467,7 @@ Content-Type: application/json
 DELETE /api/registry/devices/00:11:22:33:44:55
 ```
 
-Response: `204 No Content` on success, or `404 Not Found`.
+Response: `200 OK` with `{ "ok": true, "bridge_deleted": true, ... }` on success, or `404 Not Found`.
 
 ---
 
@@ -580,9 +571,25 @@ mosquitto_pub -t ulux/registry/add_device -m '{
   "switch_id": "00:11:22:33:44:55",
   "name": "Living Room",
   "ip": "192.168.1.100",
-  "port": 50000
+  "port": 34988
 }'
 ```
+
+### Switch command topics
+
+Subscribed wildcard: `<base_topic>/+/cmd/#` (where the device key is `serial_number`, `serial_number_candidate`, or `unresolved`).
+
+Supported command suffixes:
+- `display/image` (and `video` alias) — single image frame (`url`, `base64`, `path`, or `solid_color`)
+- `display/video` — continuous FFmpeg file/network video stream
+- `page` / `set_page` — set active page index
+- `activate` / `set_active` — display wake / standby
+- `set_led` — set up to four LED slots (`{"actor_id": 10, "leds": [...]}`)
+- `text` / `set_text` — text overlay
+- `value` — actor `edit_value` / `real_values`
+- `audio/play` / `play_sound`, `audio/stop` / `stop_audio`, `audio/volume` / `set_volume`
+- `audio/record/start`, `audio/record/stop`
+- `raw` — raw hex UMP payload
 
 ### Update device
 

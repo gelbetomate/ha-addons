@@ -550,7 +550,7 @@ The reference project serializes `ID-DateTime` as:
 0C 2F 00 00 SS MM HH DOW DD MO YYYY
 ```
 
-with the year as little-endian at the final two bytes. The current builder follows this layout using UTC values.
+with the year as little-endian at the final two bytes. The current builder (`buildDateTimeMessage`) converts `Date` values into the configured local `timezone` (default `Europe/Berlin`).
 
 ## Video capability query
 
@@ -647,9 +647,10 @@ The bridge implements the complete standard u::Lux Message Protocol (UMP v2.43) 
 | 47 | `0x2F` | `DateTime` | Host -> Switch | Date and time synchronization |
 | 65 | `0x41` | `IdValue` | Switch -> Host | Actuator value change event (actor ID + Int32) |
 | 66 | `0x42` | `EditValue` | Bidirectional | Currently edited value on display |
-| 67 | `0x43` | `RealValue` | Bidirectional | Floating-point real actor value (IEEE 754 float) |
-| 81 | `0x51` | `Led` | Host -> Switch | Four-quadrant LED colors, blinking, and brightness |
-| 97 | `0x61` | `Text` | Host -> Switch | Text display overlay for configurable text fields |
+| 67 | `0x43` | `RealValue` | Bidirectional | Real actor value (encoded as signed 16-bit tenths in V2.32) |
+| 68 | `0x44` | `IdLed` | Bidirectional | Four-channel LED colors, blink modes, and override flag |
+| 69 | `0x45` | `IdText` | Host -> Switch | Text display overlay for configurable text fields |
+| 81 | `0x51` | `IdEvent` | Switch -> Host | Hardware key state bitfield (`KeyState` bits 0..3) |
 | 113 | `0x71` | `Temperature` | Switch -> Host | Ambient temperature sensor reading (0.1 °C steps) |
 | 114 | `0x72` | `Humidity` | Switch -> Host | Relative humidity sensor reading (0.1 % steps) |
 | 115 | `0x73` | `CO2` | Switch -> Host | Carbon dioxide sensor reading (ppm) |
@@ -666,7 +667,7 @@ The bridge implements the complete standard u::Lux Message Protocol (UMP v2.43) 
 | 162 | `0xA2` | `VideoStart` | Host -> Switch | Start video stream session with sequence token |
 | 163 | `0xA3` | `VideoStream` | Host -> Switch | Encoded display frame / tile video packet |
 | 164 | `0xA4` | `VideoStop` | Host -> Switch | Terminate video streaming session |
-| 177 | `0xB1` | `KeyAction` | Switch -> Host | Hardware key press / release action |
+| 177 | `0xB1` | `KeyAction` | Switch -> Host | Spec-referenced key press / release action (not observed on tested V2.32; uses `0x51` `IdEvent` instead) |
 | 193 | `0xC1` | `Config` | Bidirectional | Device configuration parameter access |
 
 ### TestCenter request catalog (V2.32)
@@ -746,7 +747,7 @@ Each message inside a received UMP frame starts with a 4-byte header:
 `[Length_LE: 2 bytes] [MessageID: 1 byte] [ActorID: 1 byte] [Payload: N bytes]`
 
 #### 1. StateFlags (`0x01`)
-The 16-bit state word exposes both operational states and hardware sensor flags:
+The 32-bit state word exposes both operational states and hardware sensor flags:
 - `bit 0`: `light` (threshold reached)
 - `bit 1`: `proximity` (near-field detection)
 - `bit 2`: `display_active` (0 = standby/screensaver, 1 = awake)
@@ -810,25 +811,27 @@ that text overlays are a separate UMP actor feature, not part of page rendering.
 
 ### Outbound Telegram Builders (`src/ump/builder.js`)
 
-All outbound telegrams are formatted inside the 16-byte UMP header using `buildTelegramForDevice(device, ...messages)`.
+All outbound telegrams are formatted inside the 16-byte UMP header using `buildTelegramForDevice(deviceId, frameVersion, ...messageBuffers)`.
 
 - `buildPageIndexMessage(pageIndex)`: Sets the current active page (`0x2E`).
-- `buildActivateMessage(active)`: Activates display or puts into standby (`0x2D`).
+- `buildActivateMessage({ activate, deactivate })`: Activates display or puts into standby (`0x2D`).
 - `buildIdInitMessage()`: Sends `InitFlags=0x0003`, `InitCode=0x5AA5` (`0x02`).
-- `buildEditValueMessage(actorId, value)`: Updates an actor's edit value (`0x42`).
-- `buildRealValueMessage(actorId, floatVal)`: Sends a floating point value (`0x43`).
-- `buildLedMessage(led, color, mode)`: Controls the 4 status LEDs (`0x51`).
-- `buildClearLedsMessage()`: Turns off all 4 status LEDs.
-- `buildTextMessage(actorId, textId, text, color)`: Sends a custom text overlay (`0x45`).
-- `buildAudioPlayLocalMessage(soundId, volume)`: Plays internal chime (`0x98` on V2.32).
-- `buildAudioStopMessage()`: Stops normal playback and recording (`0x92` on V2.32).
+- `buildEditValueMessage(actorId, editValue)`: Updates an actor's edit value (`0x42`).
+- `buildRealValueMessage(actorId, realValues)`: Sends 1 to 4 16-bit signed real values (`0x43`).
+- `buildLedMessage(actorId, leds)`: Controls the 4 status LEDs (`0x44`).
+- `buildTextMessage(actorId, textId, text, options)`: Sends or removes a custom text overlay (`0x45`).
+- `buildAudioPlayLocalMessage({ soundIndex, volume, ... })`: Plays internal chime (`0x98` on V2.32).
+- `buildAudioPlayRemoteMessage(...)`: Configures remote audio playback (`0x99`).
+- `buildAudioRecordMessage(...)`: Configures microphone recording (`0x9A`).
+- `buildAudioStopMessage({ stopNormal, stopAlarm })`: Stops normal playback and recording (`0x92` on V2.32).
 - `buildAudioVolumeMessage(volume)`: Sets master volume 0..100 (`0x91` on V2.32).
+- `buildVideoStateRequest(actorId)`: Requests video capability bounds (`0xA1`).
 - `buildVideoStartMessage(sequenceId, actorId)`: Starts video stream session (`0xA2`), default actor `1`.
-- `buildVideoStopMessage()`: Stops video streaming session (`0xA4`).
+- `buildVideoStopMessage(sequenceId)`: Stops video streaming session (`0xA4`).
 - `buildVideoStreamTelegram(...)`: Sends the reference 12-byte stream metadata
   header with sequence, line range, and RGB565 payload. The ACK request is
   stream flag bit 0; a descriptor-only 16-byte `0x8602` telegram is the ACK.
-- Sensor & diagnostic queries: `buildReadTemperatureMessage()`, `buildReadHumidityMessage()`, `buildReadCo2Message()`, `buildReadVocMessage()`, `buildReadIn2Message()`, `buildReadLuxMessage()`, `buildReadPageCountMessage()`, `buildReadPageIndexMessage()`.
+- Sensor & diagnostic queries: `buildTemperatureRequest()`, `buildHumidityRequest()`, `buildCO2Request()`, `buildVOCRequest()`, `buildIN2Request()`, `buildLuxRequest()`, `buildIRRequest(actorId)`, `buildPageCountRequest()`, `buildPageIndexRequest()`, `buildIdListRequest()`.
 
 ---
 
@@ -908,19 +911,23 @@ active, and raw-byte attributes.
 When MQTT mode is enabled (`mode.mqtt: true`), the bridge publishes telemetry and accepts commands.
 
 #### Telemetry Topics
-- `<base_topic>/<switch_id>/state`: Complete JSON state dump.
-- `<base_topic>/<switch_id>/sensor/<type>`: Sensor values (`temperature`, `humidity`, `co2`, `voc`, `in2`, `lux`).
-- `<base_topic>/<switch_id>/page`: Current page number.
-- `<base_topic>/<switch_id>/value/<actor_id>`: Individual actor values.
+- `<base_topic>/<device_key>/state` & `.../event/state`: Device registry / decoded state JSON.
+- `<base_topic>/<device_key>/sensor/<type>`: Sensor values (`temperature`, `humidity`, `co2`, `voc`, `in2`, `lux`).
+- `<base_topic>/<device_key>/page` & `.../page/state`: Current page payload and index.
+- `<base_topic>/<device_key>/actor/<actor_id>/value` (plus `.../edit_value`, `.../real_value`): Individual actor values.
+- `<base_topic>/<device_key>/led` & `.../event/{key,key_action,ir,video_state,raw}`: Hardware LED, key, IR, video, and raw events.
 
-#### Command Topics (wildcard subscription `${base_topic}/+/cmd/#`)
-- `<base_topic>/<switch_id>/cmd/page`: Payload `{"page": 2}` or plain string `"2"`
-- `<base_topic>/<switch_id>/cmd/activate`: Payload `{"active": true}`
-- `<base_topic>/<serial>/cmd/set_led`: Payload mit `actor_id` und `leds`-Liste
-- `<base_topic>/<switch_id>/cmd/text`: Payload `{"field": 1, "text": "Hello"}`
-- `<base_topic>/<switch_id>/cmd/value`: Payload `{"actor_id": 5, "value": 42}`
-- `<base_topic>/<switch_id>/cmd/audio/play`: Payload `{"sound_id": 1, "volume": 80}`
-- `<base_topic>/<switch_id>/cmd/audio/stop`: Empty payload or `{}`
-- `<base_topic>/<switch_id>/cmd/audio/volume`: Payload `{"volume": 75}`
-- `<base_topic>/<switch_id>/cmd/raw`: Payload `{"hex": "0186..."}`
+#### Command Topics (wildcard subscription `<base_topic>/+/cmd/#`, using `mqttDeviceKey()` = `serial_number` / `serial_number_candidate` / `unresolved`)
+- `<base_topic>/<device_key>/cmd/display/image` (and `cmd/video` alias): Stream a single image (`url`, `base64`, `path`, or `solid_color`)
+- `<base_topic>/<device_key>/cmd/display/video`: Stream a local file or network video URL via FFmpeg
+- `<base_topic>/<device_key>/cmd/page` (or `cmd/set_page`): Payload `{"page_index": 1}` or plain string `"1"`
+- `<base_topic>/<device_key>/cmd/activate` (or `cmd/set_active`): Payload `{"active": true}`
+- `<base_topic>/<device_key>/cmd/set_led`: Payload with `actor_id` and `leds` array
+- `<base_topic>/<device_key>/cmd/text` (or `cmd/set_text`): Payload `{"actor_id": 1, "text_id": 0, "text": "Hello"}`
+- `<base_topic>/<device_key>/cmd/value`: Payload `{"actor_id": 5, "edit_value": 42}`
+- `<base_topic>/<device_key>/cmd/audio/play` (or `cmd/play_sound`): Payload `{"sound_index": 1, "volume": 80}`
+- `<base_topic>/<device_key>/cmd/audio/stop` (or `cmd/stop_audio`): Empty payload or `{}`
+- `<base_topic>/<device_key>/cmd/audio/volume` (or `cmd/set_volume`): Payload `{"volume": 75}`
+- `<base_topic>/<device_key>/cmd/audio/record/start` & `cmd/audio/record/stop`: Start/stop UMP microphone recording
+- `<base_topic>/<device_key>/cmd/raw`: Payload `{"hex": "0186..."}`
 

@@ -8,9 +8,7 @@ The supported u::lux feature comparison is documented in
 An example for controlling all four LEDs via a Home Assistant action and MQTT
 is available in [ulux-mqtt-workplan.md](../../docs/ulux-mqtt-workplan.md).
 
-The comparison of the tile, key, scene, standby, and sensor concepts with the
-HA implementation is documented in
-[ulux-digitalstrom-comparison.md](../../docs/ulux-digitalstrom-comparison.md).
+An optional digitalSTROM/u::lux concept comparison note may also be kept locally under `docs/external/` (not tracked in Git).
 
 ---
 
@@ -27,7 +25,7 @@ HA implementation is documented in
 ### Home Assistant Integration
 
 - **Config entries**: One entry per u::lux Switch device
-- **Entities**: Media player, status/storage sensors, brightness and stream controls, and display selection
+- **Entities**: Media player (`media_player`), status & UMP sensors (`sensor`), key/state binary sensors (`binary_sensor`), active & view-cycling switches (`switch`), refresh/screen buttons (`button`), interval & stream rate/page controls (`number`), display view selector (`select`), and display preview (`image`)
 - **UMP sensors**: Temperature, humidity, CO2, VOC, illuminance, motion, proximity, audio, and display state
 - **Services**: Render display, cycle views, refresh, navigate, play sound, set
   volume/page/active state, control LEDs, and show text overlays
@@ -57,14 +55,18 @@ codec stream. The existing Pillow renderer remains unchanged.
 
 ## Confirmed control services
 
-The integration exposes these device services:
+The integration registers these device services (defined in [services.yaml](services.yaml)):
 
-- `ulux_display.play_sound` for sounds stored on the switch
-- `ulux_display.set_volume` for master volume `0..100`
-- `ulux_display.set_page` for physical page selection
-- `ulux_display.set_active` for wake/standby
-- `ulux_display.set_led` with the four-byte LED list and confirmed color/blink encoding
-- `ulux_display.set_text` for text overlays
+- `ulux_display.notify` — show a temporary notification overlay on the display
+- `ulux_display.configure_audio` — configure UMP microphone recording and speaker volume
+- `ulux_display.play_sound` — play a sound stored on the switch
+- `ulux_display.set_volume` — set master volume `0..100`
+- `ulux_display.set_page` — select a physical page (zero-based `page_index`)
+- `ulux_display.set_active` — wake the display or put it into standby
+- `ulux_display.start_video_test` — start the animated color-bar video test on the configured stream page
+- `ulux_display.stop_video_test` — stop the animated video test
+- `ulux_display.set_led` — set up to four switch LEDs (`actor_id` and `leds` JSON list with color/blink/override)
+- `ulux_display.set_text` — set or remove a text overlay (`actor_id`, `text_id`, `text`, `visible`, `remove`)
 
 Physical key edges remain available as `ulux_key`. In addition, the bridge
 fires `ulux_key_action` with `hit`, `make`, or `break` and
@@ -230,49 +232,38 @@ Each display can have multiple views:
 
 ---
 
-## Services
+## Service Examples
 
-### Render Display
-
-Render a custom image to the display:
+### Set LEDs
 
 ```yaml
-service: ulux_display.render_display
-target:
-  entity_id: select.kitchen_display
+action: ulux_display.set_led
 data:
-  view_name: "Custom View"  # Optional, uses current view if omitted
+  device_id: YOUR_HA_DEVICE_ID
+  actor_id: 10
+  leds: '[{"color":1,"blinkMode":0,"override":true},{"color":2,"blinkMode":0,"override":true},{"color":4,"blinkMode":0,"override":true},{"color":7,"blinkMode":0,"override":true}]'
 ```
 
-### Refresh Display
-
-Force re-render of the current view:
+### Show Notification
 
 ```yaml
-service: ulux_display.refresh_display
-target:
-  entity_id: select.kitchen_display
-```
-
-### Cycle Display
-
-Move to the next view:
-
-```yaml
-service: ulux_display.cycle_display
-target:
-  entity_id: select.kitchen_display
+action: ulux_display.notify
+data:
+  device_id: YOUR_HA_DEVICE_ID
+  message: "Front door opened"
+  icon: "mdi:door-open"
+  duration: 10
 ```
 
 ---
 
 ## Widgets & Layouts
 
-See [widgets documentation](widgets/README.md) for details on:
+Views are configured visually in the Home Assistant sidebar panel (**u::lux Display**) and rendered at `176×184` pixels:
 
-- **Layouts**: Grid, hero, sidebar, split
-- **Widgets**: Text, icon, state, entity, climate, media, camera, chart, gauge, weather
-- **Theming**: Colors, fonts, spacing, effects
+- **Layouts**: Grid (`2×2`, `2×3`, `3×2`, `3×3`), Hero / Simple Hero / Corner Hero (`TL`/`TR`/`BL`/`BR`), Sidebar (`left`/`right`), Split (`H`/`V`, `1:2`/`2:1`, 3-column/3-row), and Fullscreen
+- **Widgets**: `camera`, `clock`, `entity`, `media`, `chart`, `text`, `gauge`, `progress`, `multi_progress`, `status`, `status_list`, and `weather` (plus `candlestick` and `datetime` helpers)
+- **Themes**: `watchos`, `standby`, `night`, `classic`, `minimal`, `neon`, `retro`, `soft`, `light`, `ocean`, `sunset`, `forest`, `candy`, `blueprint`, `ink`, `aurora`, and `brutal`
 
 ---
 
@@ -282,8 +273,12 @@ The integration uses the bridge HTTP API:
 
 - `GET /api/registry/devices` — List registered devices
 - `GET /api/registry/devices/:switchId` — Get device details
-- `POST /api/registry/devices` — Register new device
-- `POST /api/display/image/:switchId` — Stream rendered image
+- `POST /api/registry/devices` & `PUT /api/registry/devices/:switchId` — Register or update a device
+- `POST /api/registry/devices/:switchId/link` & `/unlink` — Link or unlink HA config entry IDs
+- `GET /api/registry/pending-deletions` & `DELETE /api/registry/pending-deletions/:switchId` — Sync bridge-triggered deletions
+- `POST /api/display/image/:switchId` — Stream rendered PNG frame
+- `POST /api/display/test-video/:switchId` & `POST /api/display/stream/:switchId/stop` — Control animated transport tests
+- `POST /api/switch/:switchId/{page,activate,led,text,audio/play,audio/stop,audio/volume,audio/stream,audio/config}` — Control switch hardware
 
 ---
 
@@ -310,13 +305,9 @@ If the bridge is not at `http://localhost:8099`, set it during setup:
 - Discovery step: Enter bridge URL before selecting device
 - Manual step: Enter bridge URL before entering MAC
 
-### Font Customization
+### Bundled Fonts
 
-Custom fonts can be added to the `fonts/` directory:
-
-1. Add `.ttf` files to `custom_components/ulux_display/fonts/`
-2. Restart Home Assistant
-3. Reference in widget config by filename (without extension)
+The renderer loads `DejaVuSans.ttf`, `DejaVuSans-Bold.ttf`, and `materialdesignicons-webfont.ttf` from `custom_components/ulux_display/fonts/`. See [fonts/README.md](fonts/README.md) for details.
 
 ### Building from Source
 

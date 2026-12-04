@@ -30,8 +30,8 @@ The two components work together to provide a unified device management and rend
 │  APIs exposed:                                            │
 │    - /api/registry/* (device CRUD)                        │
 │    - /api/discovery/devices (observed devices)            │
-│    - /api/display/image/:switchId (image streaming)
-- /api/display/video/:switchId (file or network video streaming)       │
+│    - /api/display/image/:switchId (image streaming)       │
+│    - /api/display/video/:switchId (file/network video)    │
 │    - MQTT topics: registry/add_device, etc.               │
 └──────────────┬─────────────────────────────┬──────────────┘
                │ HTTP (localhost:8099)       │ MQTT
@@ -112,24 +112,25 @@ The two components work together to provide a unified device management and rend
 
 ### Bridge Quick Config (What You Really Need)
 
-For most setups (u::lux Display integration + bridge web UI, no MQTT), keep the bridge config minimal:
+For most setups (u::lux Display integration + bridge web UI, no MQTT), keep the add-on defaults:
 
 1. `switches`: empty
 2. `listen_host`: `0.0.0.0`
 3. `listen_port`: `34988`
-4. `control_flags`: `0`
-5. `mode.ha_events`: `false`
-6. `mode.mqtt`: `false`
-7. `api_port`: `8099`
-8. `log_level`: `info`
+4. `control_flags`: `3204976671` (`0xBF08001F`)
+5. `mode.ha_events`: `true`
+6. `mode.ha_device_management`: `true`
+7. `mode.mqtt`: `false`
+8. `api_port`: `8099`
+9. `log_level`: `info`
 
 Everything else can stay at defaults.
 
-Enable extras only when needed:
+Notes on optional features:
 
-1. Enable `mode.mqtt` only if you actively use MQTT topics.
-2. Add `switches` when you want static pre-seeding or MQTT command topics per switch.
-3. Enable `mode.ha_events` only if you need bridge events on HA event bus (`ulux_event`, `ulux_raw`).
+1. Enable `mode.mqtt` only if you actively use MQTT topics or MQTT Discovery.
+2. Add `switches` only if you want static pre-seeding on startup.
+3. Keep `mode.ha_events: true` when using the `ulux_display` integration so HA receives `ulux_sensor`, `ulux_state`, `ulux_event`, `ulux_key`, `ulux_key_action`, `ulux_page`, `ulux_led`, and `ulux_value` immediately.
 
 For copy-ready JSON profiles, see:
 
@@ -144,15 +145,16 @@ Use this when filling the bridge add-on configuration form in Home Assistant.
 | `switches` | empty list | Add entries only for static pre-seeding or MQTT command topics per switch. |
 | `listen_host` | `0.0.0.0` | Keep default unless you intentionally restrict bind address. |
 | `listen_port` | `34988` | Default UMP UDP port. |
-| `control_flags` | `0` | Advanced protocol flag; keep default. |
+| `control_flags` | `3204976671` (`0xBF08001F`) | Default UMP event/reporting mask; keep default unless testing. |
 | `page_change_request_flag` | `0` | Optional additional UMP control bit for local page-change events; leave at `0` until hardware-tested. |
-| `mode.ha_events` | `false` | Enable only if you need HA event bus events (`ulux_event`, `ulux_raw`). |
+| `mode.ha_events` | `true` | Publishes bridge UMP events (`ulux_sensor`, `ulux_state`, `ulux_event`, `ulux_key`, `ulux_key_action`, `ulux_page`, `ulux_led`, `ulux_value`, `ulux_raw`) to the HA event bus. |
+| `mode.ha_device_management` | `true` | Allows deleting linked HA config entries when requested from the bridge UI. |
 | `mode.mqtt` | `false` | Enable only if you actively use MQTT. |
-| `ha.ws_url` | default | Ignored unless `mode.ha_events` is true. |
-| `ha.token` | empty | Usually optional in Supervisor; token is auto-resolved when needed. |
+| `ha.ws_url` | `ws://supervisor/core/websocket` | Used for HA event bus and device management API calls. |
+| `ha.token` | empty | Usually optional in Supervisor; `SUPERVISOR_TOKEN` is auto-resolved. |
 | `mqtt.host` / `mqtt.port` / `mqtt.username` / `mqtt.password` / `mqtt.base_topic` | defaults | Only relevant when `mode.mqtt` is true. |
-| `stream.width` / `stream.height` | defaults (`176` / `184`) | Advanced tuning only; usually leave unchanged. |
-| `stream.lines_per_packet` / `stream.inter_packet_delay_ms` | defaults (`5` / `5`) | Advanced UDP streaming tuning; usually leave unchanged. |
+| `stream.width` / `stream.height` | defaults (`176` / `184`) | Full-screen HA stream frame size; `86x90` (legacy single-tile config) is auto-migrated. |
+| `stream.lines_per_packet` / `stream.inter_packet_delay_ms` / `stream.max_fps` | defaults (`4` / `1` / `10`) | Advanced UDP streaming tuning; usually leave unchanged. |
 | `api_port` | `8099` | Change only if needed; then also update integration bridge URL. |
 | `log_level` | `info` | Use `debug` temporarily for troubleshooting. |
 
@@ -171,13 +173,13 @@ If you want MQTT command/event topics, change only these fields from the safe de
 
 ### HA Events Enabled Preset (Delta Only)
 
-If you want bridge events on the Home Assistant event bus (`ulux_event`, `ulux_raw`), change only these fields from the safe defaults:
+If you run the bridge standalone outside Supervisor and want events on the Home Assistant event bus, configure:
 
-| Supervisor field | Set to |
+| Field | Set to |
 |---|---|
 | `mode.ha_events` | `true` |
-| `ha.ws_url` | your Home Assistant WebSocket URL (usually `ws://homeassistant.local:8123/api/websocket` or use the default) |
-| `ha.token` | your long-lived access token (optional in Supervisor; usually auto-resolved) |
+| `ha.ws_url` | your Home Assistant WebSocket URL (for Supervisor `ws://supervisor/core/websocket`, standalone `ws://homeassistant.local:8123/api/websocket`) |
+| `ha.token` | your long-lived access token (optional in Supervisor; `SUPERVISOR_TOKEN` is auto-resolved) |
 
 ### 2. Install the u::lux Display integration
 
@@ -222,7 +224,7 @@ Publish to these topics (requires MQTT enabled in bridge config):
 
 ```bash
 # Add device
-mosquitto_pub -t ulux/registry/add_device -m '{"switch_id":"00:11:22:33:44:55","name":"Kitchen","ip":"192.168.1.100","port":50000}'
+mosquitto_pub -t ulux/registry/add_device -m '{"switch_id":"00:11:22:33:44:55","name":"Kitchen","ip":"192.168.1.100","port":34988}'
 
 # Update device
 mosquitto_pub -t ulux/registry/update_device -m '{"switch_id":"00:11:22:33:44:55","name":"Kitchen Display"}'

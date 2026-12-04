@@ -64,8 +64,8 @@ ulux/<switch_id>/cmd/audio/stop
 ulux/<switch_id>/cmd/audio/volume
 ulux/<switch_id>/cmd/audio/record/start
 ulux/<switch_id>/cmd/audio/record/stop
-ulux/<switch_id>/cmd/video/start
-ulux/<switch_id>/cmd/video/stop
+ulux/<switch_id>/cmd/display/image
+ulux/<switch_id>/cmd/display/video
 ulux/<switch_id>/cmd/raw
 ```
 
@@ -130,9 +130,9 @@ beobachteten Wireformat.
 
 Bildstream-Test mit vorbereiteter HA-Stream-Seite:
 
-Verwende fuer den aktuellen UMP-Video-Test das Topic
-`ulux/456/cmd/video`. `cmd/display/image` bleibt als Rueckwaertskompatibilitaet
-erhalten, ist aber technisch ebenfalls der VideoStream-Pfad.
+Verwende fuer ein einzelnes Testbild `ulux/456/cmd/display/image` (oder den
+Alias `ulux/456/cmd/video`). Fuer kontinuierliches Datei-/URL-Streaming ueber
+FFmpeg dient das Topic `ulux/456/cmd/display/video`.
 
 ```json
 {
@@ -147,9 +147,9 @@ erhalten, ist aber technisch ebenfalls der VideoStream-Pfad.
 }
 ```
 
-Der Video-Datenpfad verwendet dabei das im Legacy-Streamer nachgewiesene
-`0x03 0x86`-Frameformat und wartet zwischen den Chunks auf die Videoantwort
-des Switches.
+Der Einzelbild-Datenpfad verwendet das UMP-`VideoStream`-Format (`0x02 0x86`
+im Telegramm-Header) und kann per `waitForAck` optional auf Paket-ACKs warten
+(bei periodischen HA-Snapshots deaktiviert).
 
 Fuer einen decoderfreien Transporttest kann statt `base64` verwendet werden:
 

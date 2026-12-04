@@ -2,7 +2,7 @@
 
 This directory holds font files used by the u::lux Display renderer.
 
-**All three fonts are required for proper rendering.** Without them, text sizing and icons will not render correctly.
+All three fonts are bundled in this directory and are required for proper rendering. Without them, text sizing and icons will not render correctly.
 
 ---
 
@@ -70,15 +70,6 @@ If fonts are missing:
 
 ---
 
-## Font Customization
+## Loaded Fonts
 
-You can add custom fonts:
-
-1. Copy `.ttf` files to this directory
-2. Restart Home Assistant
-3. In widget config, reference by filename (without extension)
-
-Example:
-```python
-widget = TextWidget(text="Hello", font="MyCustomFont")
-```
+`renderer.py` currently loads `DejaVuSans.ttf`, `DejaVuSans-Bold.ttf`, and `materialdesignicons-webfont.ttf` directly from this directory (with Linux/macOS/Windows system DejaVu/Helvetica/Arial fallbacks for text).

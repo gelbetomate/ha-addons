@@ -174,7 +174,7 @@ flowchart TD
     end
 
     subgraph HA ["Home Assistant"]
-        HACS["HACS Integration: u::lux Display<br/>(Pillow Rendering Pipeline 86x90 RGB565)"]
+        HACS["HACS Integration: u::lux Display<br/>(Pillow Rendering Pipeline 176x184 -> RGB565)"]
         ENTITIES["HA Entitäten<br/>(Sensoren, Binärsensoren, Media Player, Climate, Buttons)"]
         AUTOMATIONS["Automatisierungen & Dashboards"]
     end
@@ -198,7 +198,7 @@ flowchart TD
 | **UMP v2.43 Core** | ✅ Vollständig implementiert in v0.5.49 (28 Message IDs, Builders, State Decoder, Sensor Handler) | ✅ **`ID_LED` (`0x44`)**: Ein Telegramm enthält vier Farbbytes fuer die LED-Slots 0..3. |
 | **Device Discovery** | ✅ UDP 34984 Scan empfängt Pakete, ARP findet MAC-Adressen | ❌ **UI-Bug**: Seriennummer steht auf „not decoded / not confirmed“, da `serial_number_candidate` nicht automatisch übernommen wird.<br/>❌ **Scan-Refresh**: Ansicht aktualisiert sich beim Klick auf „Scan now“ nicht sofort. |
 | **MQTT Gateway** | ✅ Telemetrie, Sensor-, Value- und Command-Topics (`cmd/#`) vorhanden | ✅ **Befehls-Nomenklatur**: LED wird ausschließlich über `cmd/set_led` angesprochen; `cmd/led` ist kein unterstützter Pfad. |
-| **Display Rendering (`ulux_display`)** | ✅ Pillow-Engine, 2x Supersampling, 86x90 px Fenster, Widgets für Clock, DateTime, Weather, Climate, Media | 🔄 **GeekMagic v1.0.0 Backport (Option B)**: Pillow-Architektur behalten, Widgets & Helfer (`_cardfit.py`, `_textfit.py`, Jinja/HTML-Template-Ansatz) modernisieren. |
+| **Display Rendering (`ulux_display`)** | ✅ Pillow-Engine, 2x Supersampling, 176x184 px Vollbild (86x90 px entspricht einer Kachel), Widgets für Clock, DateTime, Weather, Climate, Media | 🔄 **GeekMagic Upstream-Anbindung pruefen**: Statt Voll-Fork ggf. Bridge als virtuelles GeekMagic-Display oder sauberes Upstream-Tracking ohne Domain-Umbenennung. |
 | **Image Streaming** | ✅ Endpunkt `/api/display/image/:switchId` und HACS Stream-Page/Refresh-Rate Entities vorhanden | ⚠️ **Page-Triggered Streaming**: Automatisches Starten/Stoppen des Pillow-Streams beim Wechsel auf die konfigurierte Stream-Seite (Aktor 23). |
 | **Audio & Media** | ✅ Lokale Chimes (`ID_AUDIOPLAYLOCAL` `0x98`), Volume (`0x92`), Stop (`0x91`), Basis-`media_player` Plattform | 🔲 **Radio/Audio Streaming**: Dynamische Metadaten via `ID_TEXT` (`<TEXT.0>`), Audio-Transport via UDP 34980.<br/>🔲 **Schalter-zu-Schalter Intercom**: Direktes Audio-Bridging zweier Schalter. |
 | **Voice Assist** | 🔲 Konzept & Portbelegung definiert (TCP 10700 Wyoming, UDP 34980) | 🔲 Wyoming-Satellit mit Push-to-Talk (PTT) Event-Triggering in der Bridge. |
@@ -223,8 +223,8 @@ flowchart TD
   - Actor `10` und vier Farbbytes in einem Telegramm steuern alle vier
     Taster-LEDs korrekt.
   - Hardwarezuordnung und Voraussetzung `displayActive=true` validiert.
-- [x] **2.2 MQTT Command Normalisierung (`set_led` / `led`)**:
-  - In `addons/ulux/app/src/handlers/command.js` die Befehlsauswertung so gestalten, dass sowohl `set_led` als auch `led`, `set_page` als auch `page`, `set_text` als auch `text` gleichermaßen akzeptiert werden.
+- [x] **2.2 MQTT Command Normalisierung (`command.js`)**:
+  - In `addons/ulux/app/src/handlers/command.js` werden fuer `page`/`set_page`, `activate`/`set_active`, `text`/`set_text` sowie `audio/play`/`play_sound`, `audio/stop`/`stop_audio`, `audio/volume`/`set_volume` Aliase akzeptiert; LED-Befehle laufen ueber `set_led`.
 - [x] **2.3 ControlFlag `PageChangeRequest` Handshake (konfigurierbarer Hook)**:
   - Beim Startup kann mit `page_change_request_flag` ein zusätzlicher UMP-
     ControlFlag gesetzt werden, damit lokale Seitenwechsel an die Bridge
@@ -237,7 +237,7 @@ flowchart TD
 ### 🟠 Phase 3: HACS `ulux_display` Erweiterung & GeekMagic Update (Option B) (P2)
 - [ ] **3.1 GeekMagic v1.0.0 Backport (Pillow-kompatibel)**:
   - Portierung der Widget-Logik für `datetime.py` (flexible Formatierung, Trennung von Datum und Uhrzeit).
-  - Portierung der Card- und Layout-Helfer (`_cardfit.py`, `_textfit.py`) zur dynamischen Textanpassung auf dem 86x90 u::lux-Display.
+  - Portierung der Card- und Layout-Helfer (`_cardfit.py`, `_textfit.py`) zur dynamischen Textanpassung auf dem 176x184 u::lux-Display.
   - Bereitstellung moderner Farbmodi und Styles (WatchOS, Blueprint, StandBy etc.) im Pillow-Renderer.
 - [x] **3.2 Dual-Triggering für Tasten in HACS**:
   - In `custom_components/ulux_display/entities/binary_sensor.py` die Taster-Entitäten `key_1` bis `key_4` sowohl auf `ulux_key` / `ulux_key_action` als auch auf `ulux_value` (`EditValue` `0x42`) reagieren lassen.

@@ -21,12 +21,12 @@ dafuer.
 
 | u::lux-Funktion | Bedeutung | UMP-/Bridge-Stand | HA-Stand |
 |---|---|---|---|
-| `ULUX.key` | Tastenereignis `hit`, `make`, `break` | `ID_EVENT (0x51)` mit Press/Release vorhanden | Key 1-4 Binary Sensor und `ulux_key`; Long-Press-Klassifizierung fehlt |
+| `ULUX.key` | Tastenereignis `hit`, `make`, `break` | `ID_EVENT (0x51)` mit Press/Release sowie `ulux_key_action` (`hit`/`make`/`break`, 1000 ms Schwelle) vorhanden | Key 1-4 Binary Sensor (`ulux_key` und optionales `actor_key_map` für `ulux_value`) vorhanden |
 | `ULUX.sound` | Lokalen Sound und Remote-Audio abspielen | `ID_AUDIO_PLAYLOCAL (0x98)` V2.32; `AudioPlayRemote`-Stream experimentell | `media_player` unterstützt lokale Sounds und direkte HTTP(S)-Audioquellen; Wiedergabe am Gerät noch zu bestätigen |
 | `ULUX.screensaver` | Wake/Standby | `ID_ACTIVATE (0x2D)` vorhanden | Active-Switch vorhanden |
 | `ULUX.page` | Physische Seite auswählen | `ID_PAGEINDEX (0x2E)` funktioniert mit V2.32 | Bridge UI und Next/Previous-Fallback vorhanden |
 | `ULUX.led` | LED-Farbe und Blinkmodus setzen | `ID_LED (0x44)`: Farbe Bits 0-2, Blinkwert Bits 4-6, Override Bit 7 | Service/API vorhanden; Status liefert Namen und Rohwerte |
-| `ULUX.text` | Textoverlay über Actor/Text-ID | `ID_TEXT (0x45)` bestätigt | Bridge API vorhanden; dedizierter HA-Service fehlt |
+| `ULUX.text` | Textoverlay über Actor/Text-ID | `ID_TEXT (0x45)` bestätigt | Bridge API und HA-Service `ulux_display.set_text` vorhanden |
 | `ULUX.volume` | Lautstärke setzen und Änderungen melden | `0x91` Volume, `0x92` Stop bestätigt | `media_player`-Lautstärke vorhanden |
 | `ULUX.brightness` | Raumhelligkeit in Lux | `ID_LUX (0x03)` antwortet im aktuellen Mitschnitt mit `0 lux, Valid=0` | Illuminance-Sensor vorhanden, unavailable bei `Valid=0` |
 | `ULUX.motion` | Bewegungsmelder | `I2C-MotionDet.` / UMP-State- und Eventpfad; kommt vom Add-on | Motion Binary Sensor vorhanden |
@@ -50,9 +50,10 @@ dafuer.
 - LED-Statusantworten mit Farb-/Blink-/Override-Bits.
 - LED-Farbwerte `0..7` und Blinkwerte `0, 16, 32, 48, 64, 80, 96, 112`.
 - Der TestCenter-Anfragekatalog fuer Lux, Signature, I2C-Sensoren, IR und Audio.
-- Video-Abfragen `ID_VIDEO_STATE (0xA1)` und `ID_VIDEO_START (0xA2)` sind im
-	V2.32-TestCenter sichtbar; eine vollstaendige Stream-Bestaetigung steht noch
-	aus.
+- Video-Abfragen und -Steuerung (`ID_VIDEO_STATE (0xA1)`, `ID_VIDEO_START (0xA2)`,
+  `VideoStream`, `ID_VIDEO_STOP (0xA4)`) sind in der Bridge implementiert und
+  erfolgreich mit Vollbild-Streams (176x184) getestet; Feintuning für Video+Audio
+  laeuft weiter.
 
 ## Noch offen
 
@@ -100,15 +101,19 @@ Sie wird daher nicht faelschlich ueber `ID_LED (0x44)` angesprochen.
 
 ### HA-Serviceoberfläche
 
-Die Bridge-API kann bereits Page, Activate, Audio, LED und Text. Für eine vollständige HA-Oberfläche fehlen noch dedizierte Services:
+Die folgenden Services sind in der Integration (`__init__.py` und `services.yaml`) umgesetzt:
 
+- `ulux_display.notify`
+- `ulux_display.configure_audio`
 - `ulux_display.play_sound`
+- `ulux_display.set_volume`
+- `ulux_display.set_page`
+- `ulux_display.set_active`
+- `ulux_display.start_video_test` / `ulux_display.stop_video_test`
 - `ulux_display.set_led`
 - `ulux_display.set_text`
-- `ulux_display.set_page`
-- `ulux_display.set_volume`
 
-Der bestehende `media_player` deckt Audio und Lautstärke teilweise ab.
+Der bestehende `media_player` deckt lokale Sounds und direkte HTTP(S)-Audio-URLs ab.
 
 ## Testplan für die Restlücken
 
