@@ -92,6 +92,18 @@ Netzwerk freigegeben werden.
 - Auf derselben u::lux-Seite bleiben aufeinanderfolgende Standbilder in einer
   UMP-Videositzung, damit GeekMagic-Bildaktualisierungen sichtbar werden. Ein
   Wechsel der physischen Seite startet beim nächsten Bild eine neue Sitzung.
+- Beim ersten Standbild startet die Bridge eine Videositzung mit einer neuen
+  SequenceID. Weitere Standbilder auf derselben Seite senden ihre Bildpakete
+  mit derselben SequenceID und ohne erneutes `VideoStart`; ein erkannter
+  Seitenwechsel oder ein geändertes Stream-Ziel verwirft die gespeicherte
+  Sitzung. Die Aktualisierung aufeinanderfolgender Bilder wurde am Gerät
+  bestätigt.
+- UMP verwendet `0x8601` für die Steuertelegramme `VideoStart`/`VideoStop` und
+  `0x8602` für Video-Frames. Standardmäßig werden vier RGB565-Zeilen pro Paket
+  und 1 ms Abstand verwendet; vier Zeilen bei 176 Pixeln ergeben 1408 Byte
+  Bilddaten. Eine gelegentlich genannte Grenze von 1404 Byte ist für dieses
+  Gerät anhand der verfügbaren Protokollinformationen nicht bestätigt. Da die
+  Aktualisierung funktioniert, wurde daraus keine weitere Änderung abgeleitet.
 - Die Bridge nutzt ihre konfigurierte u::lux-Streamauflösung, derzeit
   standardmäßig 176×184. GeekMagic rendert selbst weiterhin in seinem eigenen
   Format; die Bridge skaliert nicht durch eine Änderung am GeekMagic-Renderer,
