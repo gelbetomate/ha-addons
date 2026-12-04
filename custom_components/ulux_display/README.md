@@ -5,6 +5,12 @@ This Home Assistant integration renders dashboards for u::lux Switch IP devices 
 The supported u::lux feature comparison is documented in
 [ulux-feature-matrix.md](../../docs/ulux-feature-matrix.md).
 
+GeekMagic HACS kann den bisherigen Pillow-Renderer ergänzen oder dessen
+Dashboard-Aufgabe übernehmen; es ersetzt aber nicht die u::lux-Entitäten und
+Hardware-Services dieser Integration. Siehe die
+[GeekMagic-Migrationsübersicht](../../docs/ulux-geekmagic-hacs.md) zur
+Entscheidung, ob `ulux_display` installiert bleiben soll.
+
 An example for controlling all four LEDs via a Home Assistant action and MQTT
 is available in [ulux-mqtt-workplan.md](../../docs/ulux-mqtt-workplan.md).
 

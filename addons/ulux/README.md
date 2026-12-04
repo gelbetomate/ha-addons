@@ -127,6 +127,14 @@ reported as unsupported because u::lux has no display-brightness endpoint.
 This HTTP compatibility endpoint is unauthenticated, like the stock display
 firmware, so only enable it on a trusted network.
 
+**Wichtig zur Rolle von `ulux_display`:** GeekMagic übernimmt das Rendern und
+die Dashboard-Ansichten, aber nicht u::lux-Sensoren, Tasten-Entitäten,
+LED-/Text-/Seitensteuerung oder Audio-Services. Die bisherige Integration kann
+für diese Funktionen parallel installiert bleiben; ihren eigenen Renderer
+entfernt die GeekMagic-Installation nicht. Die vollständige Abgrenzung und
+Deinstallationsoptionen stehen in der
+[GeekMagic-/u::lux-Migrationsübersicht](../../docs/ulux-geekmagic-hacs.md).
+
 `ulux_display.configure_audio` sends UMP `AudioRecord`/`AudioStop` and
 `AudioVolume` messages over UDP `34988`. The recording target IP is carried in
 `AudioRecord`; the destination UDP port is the add-on's `audio_port`. UMP

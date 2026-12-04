@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.197
+
+- Document the GeekMagic HACS compatibility scope and clarify which
+  `ulux_display` features it does and does not replace.
+
 ## 0.5.196
 
 - Add per-switch GeekMagic HACS compatibility endpoints, forwarding uploaded

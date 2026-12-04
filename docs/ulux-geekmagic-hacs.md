@@ -1,0 +1,101 @@
+# GeekMagic HACS und u::lux: Was kann ersetzt werden?
+
+## Kurzantwort
+
+**GeekMagic HACS kann die Dashboard- und Rendering-Aufgabe der bisherigen
+`ulux_display`-Integration übernehmen, aber nicht deren u::lux-Hardwarefunktionen.**
+Die Bridge stellt dafür je u::lux-Schalter einen GeekMagic-kompatiblen
+SmallTV-Ultra-Endpunkt bereit. GeekMagic rendert seine Ansichten in Home
+Assistant und schickt Bilder beziehungsweise GIFs an diesen Endpunkt; die
+Bridge streamt sie per UMP zum Schalter.
+
+Das Installieren von GeekMagic entfernt oder verkleinert
+`custom_components/ulux_display` **nicht automatisch**. Die alte Integration
+bleibt als installierbares Paket bestehen, bis ihr Rendering gezielt
+herausgelöst oder die Integration deinstalliert wird.
+
+## Was die beiden Integrationen jeweils übernehmen
+
+| Aufgabe | GeekMagic HACS | `ulux_display` |
+|---|---|---|
+| Home-Assistant-Dashboards, Widgets und Layouts rendern | Ja | Ja, bisheriger Pillow-Renderer |
+| Bilder/GIFs an die Bridge übergeben und auf dem u::lux anzeigen | Ja, über den GeekMagic-Port der Bridge | Ja, über die Bridge-API |
+| u::lux-UMP-Sensoren und Tasten-Entitäten in HA | Nein | Ja |
+| u::lux-Tastenereignisse und Zustands-/Seiteninformationen in HA nutzen | Nicht als u::lux-Entitäten | Ja |
+| u::lux-LEDs, Text, physische Seiten und Aktivzustand steuern | Nein | Ja, über die vorhandenen Services/Entitäten |
+| u::lux-Audio/Media-Player und gerätespezifische UMP-Funktionen | Nein | Ja |
+| Bridge-Registry, UMP-Transport und Gerätestreaming betreiben | Nein | Nein, dafür ist das Add-on zuständig |
+
+Die Bridge kann optional einige Registry-Werte via MQTT Discovery veröffentlichen.
+Das ist kein gleichwertiger Ersatz für die u::lux-Entitäten und Services von
+`ulux_display`; die Bridge-Events allein erzeugen diese HA-Entitäten nicht.
+
+## Welche Installationen sind möglich?
+
+### A. GeekMagic für Ansichten, `ulux_display` für u::lux-Funktionen (empfohlen zum Testen)
+
+Beide HA-Integrationen bleiben installiert. GeekMagic übernimmt die Ansichten;
+`ulux_display` bleibt für Sensoren, Tasten, LEDs, Text, Audio und physische
+Seitensteuerung verfügbar. Damit ist der alte Renderer zunächst noch im
+`ulux_display`-Paket vorhanden, wird aber für die GeekMagic-Ansichten nicht
+benötigt.
+
+Um parallele Bildstreams zu vermeiden, `Stream Page` in `ulux_display` auf `0`
+setzen und dort keinen eigenen Pillow-View-Stream aktivieren. So bleiben die
+Gerätefunktionen verfügbar, ohne dass dessen Renderer GeekMagic-Bilder
+überschreibt.
+
+### B. GeekMagic HACS plus Bridge, ohne `ulux_display`
+
+Das ist möglich, wenn nur GeekMagic-Dashboards auf dem Display gebraucht werden
+und auf die von `ulux_display` bereitgestellten u::lux-Entitäten, Services und
+Media-Player-Funktionen verzichtet werden kann. Das Bridge-Add-on muss
+installiert und aktiv bleiben: Es stellt den GeekMagic-Endpunkt bereit und
+überträgt die Bilder per UMP.
+
+Vor dem Deinstallieren prüfen, ob Automationen, Dashboards oder Skripte
+`ulux_display`-Entitäten und Services verwenden. GeekMagic ersetzt diese nicht.
+
+### C. Den alten Renderer aus `ulux_display` entfernen, Hardwareteil behalten
+
+Das ist eine mögliche spätere Code-Aufräumung, aber kein Effekt der
+GeekMagic-Installation. Dafür müsste `ulux_display` gezielt in einen schlanken
+u::lux-Hardwareteil und den bisherigen Pillow-Renderer/UI aufgeteilt werden.
+Die Hardware-Entitäten und Services müssten dabei erhalten bleiben. Das wäre
+eine bewusste Refaktorierung und keine Voraussetzung, um GeekMagic über die
+Bridge auszuprobieren.
+
+## GeekMagic mit der Bridge verbinden
+
+1. Im Bridge-Web-UI den u::lux-Schalter bearbeiten und einen freien,
+   eindeutigen **GeekMagic HTTP Port** setzen, zum Beispiel `8101`.
+2. In GeekMagic HACS ein Gerät mit der **IP-Adresse des Bridge-Hosts und dem
+   Port** hinzufügen, zum Beispiel `192.168.1.20:8101`.
+3. Für jeden weiteren u::lux-Schalter einen anderen Port konfigurieren.
+4. Den Port von Home Assistant aus erreichbar machen. In Docker muss die Bridge
+   wie in der Add-on-Konfiguration mit Host-Netzwerk laufen.
+
+Ein leerer GeekMagic-Port lässt den Kompatibilitätsserver für diesen Schalter
+aus. Die Endpunkte sind ungeschützt und sollten nur in einem vertrauenswürdigen
+Netzwerk freigegeben werden.
+
+## Aktueller Umfang und Grenzen
+
+- Die Bridge emuliert die für den SmallTV-Ultra-Pfad benötigten
+  Identifikations-/Statusrouten sowie Upload und Bildauswahl.
+- JPEG/PNG-Bilder werden an den bestehenden UMP-Bildstreamer weitergegeben;
+  GIF-Uploads werden mit dem vorhandenen FFmpeg-Streamer animiert.
+- Die Bridge nutzt ihre konfigurierte u::lux-Streamauflösung, derzeit
+  standardmäßig 176×184. GeekMagic rendert selbst weiterhin in seinem eigenen
+  Format; die Bridge skaliert nicht durch eine Änderung am GeekMagic-Renderer,
+  sondern verarbeitet das Bild mit der bestehenden Bildstream-Pipeline.
+- Nur der Custom-Image-Modus ist implementiert. u::lux hat keine entsprechende
+  GeekMagic-Display-Helligkeitsfunktion; solche Anfragen werden ausdrücklich
+  als nicht unterstützt beantwortet.
+- Uploads werden nur im Arbeitsspeicher zwischengespeichert (maximal 50 MiB je
+  Gerät und 25 MiB pro Upload) und beim Neustart der Bridge gelöscht.
+- GIF-Streams werden beendet, wenn der u::lux auf eine andere physische Seite
+  wechselt.
+
+Die Bridge-Implementierung und Einrichtung stehen außerdem in der
+[Add-on-Dokumentation](../addons/ulux/README.md#geekmagic-hacs-compatibility).
