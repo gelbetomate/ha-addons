@@ -293,6 +293,9 @@ async function handleCommandMessage(cmd, {
           delayBeforeRepeat: Number(payload.delay_before_repeat ?? 0),
           equalizer: Number(payload.equalizer ?? 0),
           alarm: Boolean(payload.alarm),
+          incrementVolume: Boolean(payload.increment_volume),
+          dontChangeVolume: Boolean(payload.dont_change_volume),
+          noAudioPage: Boolean(payload.no_audio_page),
           incVolumeTime: Number(payload.inc_volume_time ?? 0),
         })
       );

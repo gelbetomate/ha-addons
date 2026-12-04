@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.204
+
+- Support the UMP local-audio play flags, including keeping the video page
+  visible while a local sound plays; document timing fields in milliseconds.
+
 ## 0.5.203
 
 - Return an explicit unsupported response for GeekMagic reboot requests and

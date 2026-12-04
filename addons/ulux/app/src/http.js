@@ -1112,6 +1112,9 @@ function createApiServer({
           delayBeforeRepeat: Number(body.delay_before_repeat ?? 0),
           equalizer: Number(body.equalizer ?? 0),
           alarm: Boolean(body.alarm),
+          incrementVolume: Boolean(body.increment_volume),
+          dontChangeVolume: Boolean(body.dont_change_volume),
+          noAudioPage: Boolean(body.no_audio_page),
           incVolumeTime: Number(body.inc_volume_time ?? 0),
         })
       );

@@ -171,6 +171,94 @@ test('audio config API uses UMP AudioRecord, AudioStop, and AudioVolume messages
   }
 });
 
+test('local UMP sound supports play flags without stopping a video stream', async () => {
+  const apiPort = await getAvailablePort();
+  let resolveListening;
+  const listening = new Promise((resolve) => {
+    resolveListening = resolve;
+  });
+  const sent = [];
+  let videoStopCount = 0;
+  const api = createApiServer({
+    config: {
+      api_port: apiPort,
+      listen_port: 34988,
+      mode: {},
+      mqtt: {},
+      ha: {},
+      stream: {},
+      switches: [],
+    },
+    udpSend(ip, port, data) {
+      sent.push({ ip, port, data });
+    },
+    discoveryRegistry: {
+      getStore: () => ({
+        getAll: () => [],
+        get: (switchId) => switchId === 'device-1' ? ({
+          switch_id: switchId,
+          ip: '192.0.2.25',
+          port: 34988,
+          ump_device_id: 0x5D,
+          ump_frame_version: 0x0232,
+        }) : null,
+      }),
+    },
+    videoStreamer: {
+      start() {},
+      stop() { videoStopCount += 1; },
+    },
+    audioStreamer: { start() {}, stop() { return false; } },
+    log: {
+      debug() {},
+      info(message) {
+        if (message.startsWith('HTTP API server listening')) resolveListening();
+      },
+      warning() {},
+      error(message) { assert.fail(message); },
+    },
+  });
+
+  api.start();
+  try {
+    await listening;
+    const response = await fetch(
+      `http://127.0.0.1:${apiPort}/api/switch/device-1/audio/play`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sound_index: 7,
+          volume: 75,
+          equalizer: 2,
+          increment_volume: true,
+          dont_change_volume: true,
+          no_audio_page: true,
+          inc_volume_time: 1200,
+          repeats: 2,
+          delay_before_repeat: 250,
+        }),
+      },
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].ip, '192.0.2.25');
+    assert.equal(sent[0].port, 34988);
+    assert.equal(sent[0].data.readUInt8(17), MessageIds.AudioPlayLocal);
+    assert.equal(sent[0].data.readUInt8(20), 75);
+    assert.equal(sent[0].data.readUInt8(21), 2);
+    assert.equal(sent[0].data.readUInt16LE(22), 0x38);
+    assert.equal(sent[0].data.readUInt16LE(24), 1200);
+    assert.equal(sent[0].data.readUInt16LE(26), 2);
+    assert.equal(sent[0].data.readUInt16LE(28), 250);
+    assert.equal(sent[0].data.readUInt16LE(30), 7);
+    assert.equal(videoStopCount, 0);
+  } finally {
+    api.close();
+  }
+});
+
 test('audio WebSocket sends UMP playback control and UMP-framed audio packets', async () => {
   const apiPort = await getAvailablePort();
   let resolveListening;

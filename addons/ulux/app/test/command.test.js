@@ -46,3 +46,34 @@ test('routes MQTT microphone recording commands through the UMP Assist session m
     ['stop', 'device-1'],
   ]);
 });
+
+test('maps MQTT local-sound play flags into the UMP AudioPlayLocal message', async () => {
+  const sent = [];
+  const context = {
+    config: {
+      switches: [{ switch_id: 'device-1', ip: '192.0.2.25', port: 34988 }],
+      listen_port: 34988,
+    },
+    udpSend(ip, port, data) {
+      sent.push({ ip, port, data });
+    },
+    log: { info() {}, warning(message) { assert.fail(message); } },
+  };
+
+  await handleCommandMessage({
+    command: 'audio/play',
+    switchId: 'device-1',
+    payload: {
+      sound_index: 7,
+      increment_volume: true,
+      dont_change_volume: true,
+      no_audio_page: true,
+    },
+  }, context);
+
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].ip, '192.0.2.25');
+  assert.equal(sent[0].port, 34988);
+  assert.equal(sent[0].data.readUInt16LE(22), 0x38);
+  assert.equal(sent[0].data.readUInt16LE(30), 7);
+});

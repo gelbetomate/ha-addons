@@ -490,10 +490,13 @@ function buildAudioRecordMessage({
  * @param {number} [opts.soundIndex=1]         - 1-based index of saved sound file
  * @param {number} [opts.volume=100]           - Volume (0..100)
  * @param {number} [opts.repeats=0]            - Number of repeats (0 = once)
- * @param {number} [opts.delayBeforeRepeat=0]  - Delay between repeats (100ms units)
+ * @param {number} [opts.delayBeforeRepeat=0]  - Delay between repeats in milliseconds
  * @param {number} [opts.equalizer=0]          - 0=Normal, 1=Rock, 2=Jazz, 3=Classic, 4=Pop
  * @param {boolean} [opts.alarm=false]         - If true, plays at max volume as alarm
- * @param {number} [opts.incVolumeTime=0]      - Fade-in time (100ms units)
+ * @param {boolean} [opts.incrementVolume=false] - Ramp volume from zero
+ * @param {boolean} [opts.dontChangeVolume=false] - Keep the current volume
+ * @param {boolean} [opts.noAudioPage=false]   - Do not show the audio page
+ * @param {number} [opts.incVolumeTime=0]      - Fade-in time in milliseconds
  * @returns {Buffer} 16-byte message buffer
  */
 function buildAudioPlayLocalMessage({
@@ -503,6 +506,9 @@ function buildAudioPlayLocalMessage({
   delayBeforeRepeat = 0,
   equalizer = 0,
   alarm = false,
+  incrementVolume = false,
+  dontChangeVolume = false,
+  noAudioPage = false,
   incVolumeTime = 0,
 } = {}) {
   const buf = Buffer.alloc(16, 0);
@@ -512,6 +518,9 @@ function buildAudioPlayLocalMessage({
   buf.writeUInt8(Math.max(0, Math.min(100, volume & 0xFF)), 4);
   buf.writeUInt8(equalizer & 0x07, 5);
   let playFlags = 0;
+  if (incrementVolume) playFlags |= 0x20;
+  if (dontChangeVolume) playFlags |= 0x10;
+  if (noAudioPage) playFlags |= 0x08;
   if (alarm) playFlags |= 0x01;
   buf.writeUInt16LE(playFlags, 6);
   buf.writeUInt16LE(incVolumeTime & 0xFFFF, 8);

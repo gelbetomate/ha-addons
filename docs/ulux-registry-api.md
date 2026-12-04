@@ -231,9 +231,17 @@ Request body:
 ```json
 {
   "sound_index": 1,
-  "volume": 80
+  "volume": 80,
+  "no_audio_page": true
 }
 ```
+
+Optional fields: `equalizer`, `alarm`, `increment_volume`,
+`dont_change_volume`, `no_audio_page`, `inc_volume_time` (milliseconds),
+`repeats`, and `delay_before_repeat` (milliseconds). Set `no_audio_page` when
+playing a local sound over video so the sound does not switch the display to
+the configured audio page. The local sound command does not stop the video
+stream.
 
 ### POST `/api/switch/{switch_id}/audio/stream` & `/audio/test-mp3`
 Stream a direct HTTP(S) audio URL or local audio file via FFmpeg and UMP `AudioPlayRemote` (`0x99`) over UDP `34980`.
