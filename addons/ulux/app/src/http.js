@@ -149,7 +149,17 @@ function createApiServer({
   const autoProbeLastAttempt = new Map();
   const displayStreamManager = streamManager || createStreamManager({ udpSend, waitForVideoAck, log });
   const testVideoLoops = new Map();
-  function stopDisplayStreams(switchId) {
+  const geekMagicSessions = new Map();
+  let geekMagicSequenceId = (Date.now() >>> 0) & 0x7FFFFFFF;
+  function nextGeekMagicSequenceId() {
+    geekMagicSequenceId = (geekMagicSequenceId + 1) & 0x7FFFFFFF;
+    return geekMagicSequenceId;
+  }
+  function forgetGeekMagicSession(switchId) {
+    geekMagicSessions.delete(String(switchId));
+  }
+  function stopDisplayStreams(switchId, { preserveGeekMagicSession = false } = {}) {
+    if (!preserveGeekMagicSession) forgetGeekMagicSession(switchId);
     const testLoop = testVideoLoops.get(switchId);
     if (testLoop) {
       testLoop.stop = true;
@@ -201,22 +211,63 @@ function createApiServer({
     displayImage: async (device, image) => {
       const target = getSwitchTarget(device.switch_id);
       if (!target?.ip) throw new Error(`No IP address configured for ${device.switch_id}`);
-      stopDisplayStreams(device.switch_id);
-      await displayStreamManager.streamImageToSwitch(device.switch_id, {
-        source: { buffer: image.buffer },
-        remoteHost: target.ip,
-        remotePort: target.port || config.listen_port || 34988,
-        deviceId: target.ump_device_id || 0x5d,
-        frameVersion: target.ump_frame_version || 0x0232,
-        udpSend,
-        log,
-        width: streamCfg.width || 176,
-        height: streamCfg.height || 184,
-        actorId: streamCfg.actor_id || 1,
-        linesPerPacket: streamCfg.lines_per_packet || 4,
-        interPacketDelayMs: streamCfg.inter_packet_delay_ms ?? 1,
-        waitForAck: false,
-      });
+      const switchId = String(device.switch_id);
+      const pageIndex = Number.isInteger(device.current_page)
+        ? device.current_page
+        : Number.isInteger(device.ump_page_index)
+          ? device.ump_page_index
+          : null;
+      const remotePort = target.port || config.listen_port || 34988;
+      const deviceId = target.ump_device_id || 0x5d;
+      const frameVersion = target.ump_frame_version || 0x0232;
+      const previousSession = geekMagicSessions.get(switchId);
+      const reuseSession = Boolean(
+        previousSession &&
+        previousSession.pageIndex === pageIndex &&
+        previousSession.remoteHost === target.ip &&
+        previousSession.remotePort === remotePort &&
+        previousSession.deviceId === deviceId &&
+        previousSession.frameVersion === frameVersion
+      );
+      const sequenceId = reuseSession
+        ? previousSession.sequenceId
+        : nextGeekMagicSequenceId();
+
+      stopDisplayStreams(switchId, { preserveGeekMagicSession: true });
+      try {
+        const result = await displayStreamManager.streamImageToSwitch(switchId, {
+          source: { buffer: image.buffer },
+          remoteHost: target.ip,
+          remotePort,
+          deviceId,
+          frameVersion,
+          udpSend,
+          log,
+          width: streamCfg.width || 176,
+          height: streamCfg.height || 184,
+          actorId: streamCfg.actor_id || 1,
+          linesPerPacket: streamCfg.lines_per_packet || 4,
+          interPacketDelayMs: streamCfg.inter_packet_delay_ms ?? 1,
+          waitForAck: false,
+          sequenceId,
+          skipSessionReset: reuseSession,
+        });
+        if (result?.cancelled) {
+          forgetGeekMagicSession(switchId);
+          return;
+        }
+        geekMagicSessions.set(switchId, {
+          pageIndex,
+          remoteHost: target.ip,
+          remotePort,
+          deviceId,
+          frameVersion,
+          sequenceId: result?.sequenceId ?? sequenceId,
+        });
+      } catch (err) {
+        forgetGeekMagicSession(switchId);
+        throw err;
+      }
     },
     displayAnimation: (device, image) => {
       const target = getSwitchTarget(device.switch_id);
@@ -1541,11 +1592,13 @@ function createApiServer({
     },
     close() {
       geekMagicServers.close();
+      geekMagicSessions.clear();
       server.close();
     },
     syncGeekMagicTargets() {
       geekMagicServers.sync();
     },
+    forgetGeekMagicSession,
   };
 }
 

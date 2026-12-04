@@ -246,27 +246,46 @@ test('starts video audio only after FFmpeg produces PCM data', async () => {
 
 test('forwards a received PageIndex to the active video streamer', () => {
   let changedPage = null;
-  handlePage(
-    {
-      msgId: MessageIds.PageIndex,
-      data: Buffer.from([0, 0, 0, 0, 2]),
-    },
-    {
-      senderIp: '192.0.2.1',
-      switch: { switch_id: 'test-switch', name: 'Test switch' },
-      timestamp: '2026-01-01T00:00:00.000Z',
-    },
-    {
-      videoStreamer: {
-        pageChanged(switchId, pageIndex) {
-          changedPage = { switchId, pageIndex };
-        },
+  let currentPageIndex = 1;
+  let forgottenSessions = 0;
+  const context = {
+    senderIp: '192.0.2.1',
+    switch: { switch_id: 'test-switch', name: 'Test switch' },
+    timestamp: '2026-01-01T00:00:00.000Z',
+  };
+  const services = {
+    discoveryRegistry: {
+      getStore: () => ({ findByIp: () => ({ current_page: currentPageIndex }) }),
+      updateCurrentPage(_ip, pageIndex) {
+        currentPageIndex = pageIndex;
       },
-      log: { info() {} },
     },
+    forgetGeekMagicSession() {
+      forgottenSessions += 1;
+    },
+    videoStreamer: {
+      pageChanged(switchId, pageIndex) {
+        changedPage = { switchId, pageIndex };
+      },
+    },
+    log: { info() {} },
+  };
+  const pageMessage = {
+    msgId: MessageIds.PageIndex,
+    data: Buffer.from([0, 0, 0, 0, 2]),
+  };
+
+  handlePage(
+    pageMessage,
+    context,
+    services,
   );
 
   assert.deepEqual(changedPage, { switchId: 'test-switch', pageIndex: 2 });
+  assert.equal(forgottenSessions, 1);
+
+  handlePage(pageMessage, context, services);
+  assert.equal(forgottenSessions, 1);
 });
 
 test('cancels pending video packets when a stream is interrupted', async () => {

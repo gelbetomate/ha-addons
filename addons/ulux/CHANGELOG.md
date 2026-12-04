@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.201
+
+- Reuse the Geek Magic video session for successive still images on the same
+  u::lux page, and reset it when the displayed page or stream target changes.
+
 ## 0.5.200
 
 - Redirect the Geek Magic device root link to the u::lux Bridge web interface.

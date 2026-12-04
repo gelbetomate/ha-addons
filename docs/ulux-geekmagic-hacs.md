@@ -89,6 +89,9 @@ Netzwerk freigegeben werden.
   als optional. Die Bildliste wird über `/filelist` abgefragt.
 - JPEG/PNG-Bilder werden an den bestehenden UMP-Bildstreamer weitergegeben;
   GIF-Uploads werden mit dem vorhandenen FFmpeg-Streamer animiert.
+- Auf derselben u::lux-Seite bleiben aufeinanderfolgende Standbilder in einer
+  UMP-Videositzung, damit GeekMagic-Bildaktualisierungen sichtbar werden. Ein
+  Wechsel der physischen Seite startet beim nächsten Bild eine neue Sitzung.
 - Die Bridge nutzt ihre konfigurierte u::lux-Streamauflösung, derzeit
   standardmäßig 176×184. GeekMagic rendert selbst weiterhin in seinem eigenen
   Format; die Bridge skaliert nicht durch eine Änderung am GeekMagic-Renderer,

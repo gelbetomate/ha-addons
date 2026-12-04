@@ -103,6 +103,7 @@ test('bridge routes GeekMagic image selections into its existing UMP streamers',
     ump_frame_version: 0x0232,
   };
   const imageStreams = [];
+  const imageOptions = [];
   const videoStreams = [];
   const api = createApiServer({
     config: {
@@ -122,6 +123,8 @@ test('bridge routes GeekMagic image selections into its existing UMP streamers',
     streamManager: {
       async streamImageToSwitch(switchId, options) {
         imageStreams.push({ switchId, options });
+        imageOptions.push(options);
+        return { cancelled: false, sequenceId: options.sequenceId };
       },
       cancel() {},
     },
@@ -159,6 +162,22 @@ test('bridge routes GeekMagic image selections into its existing UMP streamers',
     assert.equal(imageStreams[0].switchId, device.switch_id);
     assert.equal(imageStreams[0].options.remoteHost, device.ip);
     assert.equal(imageStreams[0].options.width, 176);
+    const updatedImage = await fetch(
+      `http://127.0.0.1:${geekMagicPort}/set?img=%2Fimage%2Fdashboard.png`,
+    );
+    assert.equal(updatedImage.status, 200);
+    await updatedImage.text();
+    assert.equal(imageOptions[1].skipSessionReset, true);
+    assert.equal(imageOptions[1].sequenceId, imageOptions[0].sequenceId);
+
+    device.current_page = 2;
+    const pageRebuiltImage = await fetch(
+      `http://127.0.0.1:${geekMagicPort}/set?img=%2Fimage%2Fdashboard.png`,
+    );
+    assert.equal(pageRebuiltImage.status, 200);
+    await pageRebuiltImage.text();
+    assert.equal(imageOptions[2].skipSessionReset, false);
+    assert.notEqual(imageOptions[2].sequenceId, imageOptions[1].sequenceId);
 
     const gifForm = new FormData();
     gifForm.append('file', new Blob([Buffer.from('GIF89a-animation')], { type: 'image/gif' }), 'view.gif');

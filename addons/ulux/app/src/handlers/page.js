@@ -22,6 +22,7 @@ function handlePage(msg, ctx, {
   mqttClient,
   discoveryRegistry,
   videoStreamer,
+  forgetGeekMagicSession,
   log,
 }) {
   const { senderIp, switch: sw, timestamp } = ctx;
@@ -32,6 +33,11 @@ function handlePage(msg, ctx, {
     const pageIndex = data.readUInt8(4);
 
     log.info(`PageIndex from "${sw.name}" (${senderIp}): ${pageIndex} (Page ${pageIndex + 1})`);
+    const currentPageIndex =
+      discoveryRegistry?.getStore?.()?.findByIp?.(senderIp)?.current_page ?? null;
+    if (currentPageIndex !== pageIndex) {
+      forgetGeekMagicSession?.(sw.switch_id || senderIp);
+    }
     videoStreamer?.pageChanged?.(sw.switch_id || senderIp, pageIndex);
 
     if (discoveryRegistry) {
