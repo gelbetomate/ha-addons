@@ -249,6 +249,9 @@ function createDeviceServer(device, {
         await setActive(device, shouldBeActive);
         return respondText(res, 200, 'OK');
       }
+      if (url.searchParams.has('reboot')) {
+        return respondText(res, 501, 'Reboot is not supported by u::lux UMP');
+      }
       if (url.searchParams.get('clear') === 'image') {
         for (const image of images.values()) removeImage(image);
         images.clear();

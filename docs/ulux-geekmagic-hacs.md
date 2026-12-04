@@ -137,6 +137,31 @@ u::lux-Bildschirm dagegen ein- und ausschalten.
   standardmäßig 176×184. GeekMagic rendert selbst weiterhin in seinem eigenen
   Format; die Bridge skaliert nicht durch eine Änderung am GeekMagic-Renderer,
   sondern verarbeitet das Bild mit der bestehenden Bildstream-Pipeline.
+
+### Steuerungen und Sensoren aus der GeekMagic-Geräteansicht
+
+Die Bedienelemente in Home Assistant sind nicht alle Befehle an das Display:
+GeekMagic steuert viele davon selbst und überträgt das fertige Bild danach an
+die Bridge. Damit ergeben sich folgende Zuordnungen:
+
+| GeekMagic-Funktion | Verhalten mit der Bridge |
+|---|---|
+| Active | Unterstützt: Standby/Aktivieren über u::lux `ID_ACTIVATE`; stoppt beim Ausschalten laufende Streams. |
+| Animations | Unterstützt: GeekMagic rendert GIFs; die Bridge streamt diese über FFmpeg/UMP. |
+| Display, Refresh Display, Next/Previous Screen | Benutzerdefinierte Views werden von GeekMagic gerendert und als Bild/GIF hochgeladen. Next/Previous ändern die View-Auswahl in GeekMagic, nicht die physische u::lux-Seite. |
+| View Cycling und View Cycle Interval | Werden von GeekMagic in Home Assistant ausgeführt; jedes neue Bild wird an die Bridge übertragen. |
+| Refresh Interval, Display Rotation, Image Quality | GeekMagic wendet diese Einstellungen beim Rendern/Übertragen an; die Bridge verarbeitet das resultierende Bild. |
+| Status, Display Preview | Status/Preview stammen aus GeekMagic; die Bridge beantwortet die Geräteabfragen und liefert hochgeladene Bilder aus. |
+| Storage Free/Used | `/space.json` meldet die Bildzwischenspeicherung der Bridge im Arbeitsspeicher, nicht Flash-Speicher im u::lux. |
+| Brightness | Keine echte Helligkeit. `brt=0` schaltet in Standby, positive Änderungen im aktiven Zustand liefern HTTP 501; `/brt.json` liefert HTTP 404. |
+| GeekMagic-Built-in-Display-Modi | Nicht auf u::lux abbildbar; nur der Custom-Image-Modus ist unterstützt. |
+| Reboot | Nicht unterstützt: `/set?reboot=1` liefert HTTP 501, da kein u::lux-UMP-Reboot-Befehl bekannt ist. |
+
+Damit sind View-Wechsel, Aktualisierung, Rotation, Qualität und Animations-
+Optionen nutzbar, ohne sie als zusätzliche u::lux-Befehle zu simulieren.
+Helligkeit, integrierte GeekMagic-Themes und Reboot bleiben explizit
+nicht unterstützt, statt einen nicht vorhandenen Hardwareeffekt vorzutäuschen.
+
 - Nur der Custom-Image-Modus ist implementiert. u::lux hat keine entsprechende
   GeekMagic-Display-Helligkeitsfunktion; solche Anfragen werden ausdrücklich
   als nicht unterstützt beantwortet.

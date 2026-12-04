@@ -54,6 +54,9 @@ test('GeekMagic compatibility endpoint accepts Ultra probes and streams uploaded
     const unsupportedTheme = await fetch(`http://127.0.0.1:${port}/set?theme=4`);
     assert.equal(unsupportedTheme.status, 501);
     await unsupportedTheme.text();
+    const unsupportedReboot = await fetch(`http://127.0.0.1:${port}/set?reboot=1`);
+    assert.equal(unsupportedReboot.status, 501);
+    await unsupportedReboot.text();
     const unsupportedBrightness = await fetch(`http://127.0.0.1:${port}/brt.json`);
     assert.equal(unsupportedBrightness.status, 404);
     await unsupportedBrightness.text();

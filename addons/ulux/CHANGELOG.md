@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.203
+
+- Return an explicit unsupported response for GeekMagic reboot requests and
+  document how the Home Assistant device controls map to the bridge.
+
 ## 0.5.202
 
 - Map GeekMagic Active sleep/wake transitions to the u::lux UMP Activate
