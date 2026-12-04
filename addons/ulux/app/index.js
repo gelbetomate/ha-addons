@@ -217,6 +217,8 @@ async function main() {
     discoveryRegistry,
     videoStreamer,
     forgetGeekMagicSession: (switchId) => apiServer?.forgetGeekMagicSession(switchId),
+    setGeekMagicActiveState: (switchId, active) =>
+      apiServer?.setGeekMagicActiveState(switchId, active),
     udpSend: udpServer.send,
     log,
   });

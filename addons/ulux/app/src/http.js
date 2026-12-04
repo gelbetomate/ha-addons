@@ -150,6 +150,7 @@ function createApiServer({
   const displayStreamManager = streamManager || createStreamManager({ udpSend, waitForVideoAck, log });
   const testVideoLoops = new Map();
   const geekMagicSessions = new Map();
+  const geekMagicActiveStates = new Map();
   let geekMagicSequenceId = (Date.now() >>> 0) & 0x7FFFFFFF;
   function nextGeekMagicSequenceId() {
     geekMagicSequenceId = (geekMagicSequenceId + 1) & 0x7FFFFFFF;
@@ -167,6 +168,28 @@ function createApiServer({
     }
     fileVideoStreamer.stop(switchId);
     displayStreamManager.cancel?.(switchId);
+  }
+  function getGeekMagicActiveState(switchId) {
+    return geekMagicActiveStates.get(String(switchId)) !== false;
+  }
+  function setGeekMagicActiveState(switchId, active) {
+    geekMagicActiveStates.set(String(switchId), Boolean(active));
+  }
+  function sendSwitchActive(switchId, target, active) {
+    const key = String(switchId);
+    if (!active) stopDisplayStreams(key);
+    const remotePort = target.port || config.listen_port || 34988;
+    udpSend(
+      target.ip,
+      remotePort,
+      buildTelegramForDevice(
+        target.ump_device_id || 0x5d,
+        target.ump_frame_version || 0x0232,
+        buildActivateMessage({ activate: active, deactivate: !active }),
+      ),
+    );
+    setGeekMagicActiveState(key, active);
+    log.info(`Sent Activate (active=${active}) to ${target.ip}:${remotePort}`);
   }
   const stopStreamsForPageChange = stopDisplayStreams;
 
@@ -208,6 +231,12 @@ function createApiServer({
     getDevices: () => discoveryRegistry?.getStore?.()?.getAll?.() || [],
     bridgeUiPort: apiPort,
     reservedPorts: [apiPort, config.wyoming_port || 10700],
+    getActiveState: (device) => getGeekMagicActiveState(device.switch_id),
+    setActive: (device, active) => {
+      const target = getSwitchTarget(device.switch_id);
+      if (!target?.ip) throw new Error(`No IP address configured for ${device.switch_id}`);
+      sendSwitchActive(device.switch_id, target, active);
+    },
     displayImage: async (device, image) => {
       const target = getSwitchTarget(device.switch_id);
       if (!target?.ip) throw new Error(`No IP address configured for ${device.switch_id}`);
@@ -941,13 +970,7 @@ function createApiServer({
       if (!target) return respond(res, 404, { error: `Device not found: ${switchId}` });
       const body = await readJsonBody(req).catch(() => ({}));
       const active = body.active !== false && body.activate !== false;
-      const telegram = buildTelegramForDevice(
-        target.ump_device_id,
-        target.ump_frame_version,
-        buildActivateMessage({ activate: active, deactivate: !active })
-      );
-      udpSend(target.ip, target.port || 34988, telegram);
-      log.info(`API: Sent Activate (active=${active}) to ${target.ip}:${target.port || 34988}`);
+      sendSwitchActive(switchId, target, active);
       return respond(res, 200, { ok: true, switch_id: switchId, active });
     }
 
@@ -1593,12 +1616,14 @@ function createApiServer({
     close() {
       geekMagicServers.close();
       geekMagicSessions.clear();
+      geekMagicActiveStates.clear();
       server.close();
     },
     syncGeekMagicTargets() {
       geekMagicServers.sync();
     },
     forgetGeekMagicSession,
+    setGeekMagicActiveState,
   };
 }
 

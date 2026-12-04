@@ -6,16 +6,24 @@ const net = require('node:net');
 const test = require('node:test');
 const { createApiServer } = require('../src/http');
 const { createGeekMagicServerManager } = require('../src/geekmagic');
+const { MessageIds } = require('../src/ump/messageIds');
 
 test('GeekMagic compatibility endpoint accepts Ultra probes and streams uploaded images', async () => {
   const port = await getAvailablePort();
   const device = { switch_id: '00:11:22:33:44:55', geekmagic_port: port };
   const displayedImages = [];
   const displayedAnimations = [];
+  let active = true;
+  const activeChanges = [];
   const manager = createGeekMagicServerManager({
     getDevices: () => [device],
     displayImage: async (target, image) => displayedImages.push({ target, image }),
     displayAnimation: async (target, image) => displayedAnimations.push({ target, image }),
+    getActiveState: () => active,
+    async setActive(_target, nextActive) {
+      active = nextActive;
+      activeChanges.push(nextActive);
+    },
     log: { info() {}, error(message) { assert.fail(message); } },
   });
 
@@ -33,6 +41,16 @@ test('GeekMagic compatibility endpoint accepts Ultra probes and streams uploaded
     const brightness = await fetch(`http://127.0.0.1:${port}/set?brt=50`);
     assert.equal(brightness.status, 501);
     await brightness.text();
+    const standby = await fetch(`http://127.0.0.1:${port}/set?brt=0`);
+    assert.equal(standby.status, 200);
+    await standby.text();
+    const wake = await fetch(`http://127.0.0.1:${port}/set?brt=50`);
+    assert.equal(wake.status, 200);
+    await wake.text();
+    assert.deepEqual(activeChanges, [false, true]);
+    const unsupportedBrightnessChange = await fetch(`http://127.0.0.1:${port}/set?brt=60`);
+    assert.equal(unsupportedBrightnessChange.status, 501);
+    await unsupportedBrightnessChange.text();
     const unsupportedTheme = await fetch(`http://127.0.0.1:${port}/set?theme=4`);
     assert.equal(unsupportedTheme.status, 501);
     await unsupportedTheme.text();
@@ -105,6 +123,7 @@ test('bridge routes GeekMagic image selections into its existing UMP streamers',
   const imageStreams = [];
   const imageOptions = [];
   const videoStreams = [];
+  const outboundPackets = [];
   const api = createApiServer({
     config: {
       api_port: apiPort,
@@ -113,7 +132,9 @@ test('bridge routes GeekMagic image selections into its existing UMP streamers',
       stream: { width: 176, height: 184 },
       switches: [],
     },
-    udpSend() {},
+    udpSend(host, port, packet) {
+      outboundPackets.push({ host, port, packet });
+    },
     discoveryRegistry: {
       getStore: () => ({
         getAll: () => [device],
@@ -194,6 +215,19 @@ test('bridge routes GeekMagic image selections into its existing UMP streamers',
     assert.equal(videoStreams[0].switchId, device.switch_id);
     assert.equal(videoStreams[0].options.audio, false);
     assert.equal(fs.existsSync(videoStreams[0].options.filePath), true);
+
+    const standby = await fetch(`http://127.0.0.1:${geekMagicPort}/set?brt=0`);
+    assert.equal(standby.status, 200);
+    await standby.text();
+    const wake = await fetch(`http://127.0.0.1:${geekMagicPort}/set?brt=64`);
+    assert.equal(wake.status, 200);
+    await wake.text();
+    const activatePackets = outboundPackets.filter(
+      ({ packet }) => packet.readUInt8(17) === MessageIds.IdActivate,
+    );
+    assert.equal(activatePackets.length, 2);
+    assert.equal(activatePackets[0].packet.readUInt8(20), 0x02);
+    assert.equal(activatePackets[1].packet.readUInt8(20), 0x01);
   } finally {
     api.close();
   }

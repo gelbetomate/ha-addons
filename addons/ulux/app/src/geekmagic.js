@@ -14,6 +14,8 @@ function createGeekMagicServerManager({
   getDevices,
   displayImage,
   displayAnimation,
+  getActiveState,
+  setActive,
   bridgeUiPort = 8099,
   reservedPorts = [],
   log,
@@ -59,6 +61,8 @@ function createGeekMagicServerManager({
       const entry = createDeviceServer(device, {
         displayImage,
         displayAnimation,
+        getActiveState,
+        setActive,
         bridgeUiPort,
         log,
       });
@@ -79,7 +83,14 @@ function createGeekMagicServerManager({
   return { sync, close };
 }
 
-function createDeviceServer(device, { displayImage, displayAnimation, bridgeUiPort, log }) {
+function createDeviceServer(device, {
+  displayImage,
+  displayAnimation,
+  getActiveState,
+  setActive,
+  bridgeUiPort,
+  log,
+}) {
   const images = new Map();
   let theme = 3;
   let currentImage = null;
@@ -212,7 +223,31 @@ function createDeviceServer(device, { displayImage, displayAnimation, bridgeUiPo
         return respondText(res, 200, 'OK');
       }
       if (url.searchParams.has('brt')) {
-        return respondText(res, 501, 'Display brightness is not supported by u::lux');
+        const brightnessValue = url.searchParams.get('brt');
+        const brightness = Number(brightnessValue);
+        if (
+          brightnessValue === null ||
+          brightnessValue.trim() === '' ||
+          !Number.isInteger(brightness) ||
+          brightness < 0 ||
+          brightness > 100
+        ) {
+          return respondText(res, 400, 'FAIL');
+        }
+
+        const shouldBeActive = brightness > 0;
+        const isActive = getActiveState?.(device) !== false;
+        if (shouldBeActive === isActive) {
+          if (shouldBeActive) {
+            return respondText(res, 501, 'Display brightness is not supported by u::lux');
+          }
+          return respondText(res, 200, 'OK');
+        }
+        if (typeof setActive !== 'function') {
+          return respondText(res, 501, 'Display activation is not supported');
+        }
+        await setActive(device, shouldBeActive);
+        return respondText(res, 200, 'OK');
       }
       if (url.searchParams.get('clear') === 'image') {
         for (const image of images.values()) removeImage(image);

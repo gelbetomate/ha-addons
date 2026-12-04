@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.202
+
+- Map GeekMagic Active sleep/wake transitions to the u::lux UMP Activate
+  command while keeping numeric backlight brightness unsupported.
+
 ## 0.5.201
 
 - Reuse the Geek Magic video session for successive still images on the same

@@ -127,8 +127,10 @@ Static images are sent when GeekMagic selects them. GIF uploads are decoded by
 the existing FFmpeg video streamer and stop when the switch changes UMP page.
 The per-device in-memory image cache is limited to 50 MiB (25 MiB per upload)
 and is cleared when the bridge restarts.
-Only the custom-image theme is supported; GeekMagic brightness controls are
-reported as unsupported because u::lux has no display-brightness endpoint.
+Only the custom-image theme is supported. GeekMagic's Active switch maps
+brightness zero/restoration to the u::lux standby/wake command; numeric
+brightness changes remain unsupported because u::lux has no display-backlight
+command.
 Opening the GeekMagic device's root link redirects to the bridge UI on its API
 port.
 This HTTP compatibility endpoint is unauthenticated, like the stock display

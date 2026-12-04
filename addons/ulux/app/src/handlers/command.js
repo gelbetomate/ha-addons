@@ -48,6 +48,7 @@ async function handleCommandMessage(cmd, {
   videoStreamer,
   streamManager,
   assistSession,
+  setGeekMagicActiveState,
   log,
 }) {
   if (!cmd || !cmd.command) return;
@@ -200,6 +201,7 @@ async function handleCommandMessage(cmd, {
         buildActivateMessage({ activate: active, deactivate: !active })
       );
       udpSend(sw.ip, remotePort, telegram);
+      setGeekMagicActiveState?.(cmd.switchId, active);
       log.info(`MQTT: Sent Activate (active=${active}) to ${sw.ip}:${remotePort}`);
       break;
     }

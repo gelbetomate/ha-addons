@@ -61,6 +61,7 @@ function createDispatcher({
   discoveryRegistry,
   videoStreamer,
   forgetGeekMagicSession,
+  setGeekMagicActiveState,
   udpSend,
   log,
 }) {
@@ -144,6 +145,7 @@ function createDispatcher({
             discoveryRegistry,
             videoStreamer,
             forgetGeekMagicSession,
+            setGeekMagicActiveState,
             udpSend,
             log,
           });

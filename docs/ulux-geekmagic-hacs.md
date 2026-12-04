@@ -79,6 +79,34 @@ Ein leerer GeekMagic-Port lässt den Kompatibilitätsserver für diesen Schalter
 aus. Die Endpunkte sind ungeschützt und sollten nur in einem vertrauenswürdigen
 Netzwerk freigegeben werden.
 
+## GeekMagic-Gerätefunktionen an der Bridge
+
+Die aktuelle GeekMagic-HACS-Version rendert animierte Ansichten als GIF. Die
+Bridge nimmt diese GIFs über denselben Upload- und Bildauswahlpfad an wie
+statische Bilder, dekodiert sie mit FFmpeg und streamt die Frames per UMP zum
+u::lux. Der HACS-Schalter **Animations** steuert die HA-seitige GIF-Erzeugung;
+dafür ist kein eigener u::lux-Befehl nötig.
+
+Der HACS-Schalter **Active** dimmt ein GeekMagic-Gerät beim Ausschalten auf
+Helligkeit `0` und stellt beim Einschalten den vorherigen positiven Wert
+wieder her. Die Bridge übersetzt diesen Zustandswechsel in den u::lux-Befehl
+`ID_ACTIVATE`: `0` versetzt das Display in Standby, ein positiver Wert weckt es
+wieder. Eine echte Helligkeitsstufe gibt es dabei nicht. Deshalb bleibt eine
+Helligkeitsänderung bei bereits aktivem Display ausdrücklich nicht unterstützt;
+`/brt.json` meldet weiterhin, dass keine Helligkeit abrufbar ist. Da GeekMagic
+für Active und Brightness denselben `brt`-Befehl nutzt, schaltet ein Wert von
+`0` auch dann in Standby, wenn er direkt über den Helligkeitsregler gesetzt
+wird.
+
+Die Firmware-Version `1.7.0` und die SmallTV-Weboberfläche im gezeigten
+Screenshot passen sehr wahrscheinlich zu
+[aydarik/geekmagic-tv-esp8266](https://github.com/aydarik/geekmagic-tv-esp8266),
+einer Community-Firmware für ESP8266-basierte SmallTV-Geräte. Diese Firmware
+hat eine echte Backlight-Steuerung; das ist eine Eigenschaft des SmallTV und
+nicht des u::lux. Der u::lux-UMP-Befehl `ID_LUX` bezeichnet die
+Umgebungslichtmessung, nicht Displayhelligkeit. `ID_ACTIVATE` kann den
+u::lux-Bildschirm dagegen ein- und ausschalten.
+
 ## Aktueller Umfang und Grenzen
 
 - Die Bridge emuliert die für den SmallTV-Ultra-Pfad benötigten
@@ -88,7 +116,8 @@ Netzwerk freigegeben werden.
   Bridge auf `brt.json` mit HTTP 404; diese Integration behandelt den Endpunkt
   als optional. Die Bildliste wird über `/filelist` abgefragt.
 - JPEG/PNG-Bilder werden an den bestehenden UMP-Bildstreamer weitergegeben;
-  GIF-Uploads werden mit dem vorhandenen FFmpeg-Streamer animiert.
+  GIF-Uploads werden mit dem vorhandenen FFmpeg-Streamer animiert. Der HACS-
+  Schalter **Animations** steuert, ob GeekMagic diese GIFs erzeugt.
 - Auf derselben u::lux-Seite bleiben aufeinanderfolgende Standbilder in einer
   UMP-Videositzung, damit GeekMagic-Bildaktualisierungen sichtbar werden. Ein
   Wechsel der physischen Seite startet beim nächsten Bild eine neue Sitzung.
