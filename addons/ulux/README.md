@@ -118,6 +118,11 @@ is empty. GeekMagic ports must be reachable from Home Assistant and must not
 conflict with the bridge API or another service. The bridge add-on uses host
 networking; standalone Docker should also use host networking.
 
+The bridge UI's **Bridge URLs** tab lists detected host IPv4 addresses and the
+resulting per-device GeekMagic URLs. Because the add-on uses host networking,
+the bridge and Home Assistant share the same host network addresses; use an
+address reachable from Home Assistant.
+
 Static images are sent when GeekMagic selects them. GIF uploads are decoded by
 the existing FFmpeg video streamer and stop when the switch changes UMP page.
 The per-device in-memory image cache is limited to 50 MiB (25 MiB per upload)

@@ -78,7 +78,10 @@ test('validates and persists media source URLs through the config API', async ()
     assert.equal(persistCount, 1);
 
     const currentConfig = await fetch(`${baseUrl}/config`);
-    assert.deepEqual((await currentConfig.json()).media_sources, savedSources);
+    const bridgeConfig = await currentConfig.json();
+    assert.deepEqual(bridgeConfig.media_sources, savedSources);
+    assert.equal(bridgeConfig.api_port, apiPort);
+    assert.ok(Array.isArray(bridgeConfig.bridge_addresses));
   } finally {
     api.close();
   }

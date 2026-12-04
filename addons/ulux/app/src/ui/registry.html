@@ -666,6 +666,7 @@
       <button class="tab-button active" data-tab="devices">Devices</button>
       <button class="tab-button" data-tab="discovery">Discovery</button>
       <button class="tab-button" data-tab="media">Media</button>
+      <button class="tab-button" data-tab="bridge">Bridge URLs</button>
       <button class="tab-button" data-tab="mqtt">MQTT</button>
     </div>
 
@@ -727,6 +728,17 @@
           <button type="button" class="btn-primary" id="mediaSourcesSaveBtn">Save media sources</button>
         </div>
         <div id="mediaSourcesAlert" class="alert" style="margin-top: 16px;"></div>
+      </div>
+    </div>
+
+    <!-- Bridge URLs Tab -->
+    <div id="bridge" class="tab-content">
+      <div class="section">
+        <h2>Bridge network addresses</h2>
+        <p style="color: var(--ha-text-secondary); margin-bottom: 20px; font-size: 14px;">
+          Detected IPv4 addresses of the bridge host. For Geek Magic, use a host IP reachable from Home Assistant together with that device's GeekMagic HTTP port. The u::lux switch IP is not used here.
+        </p>
+        <div id="bridgeUrls" class="device-info">Loading bridge addresses...</div>
       </div>
     </div>
 
@@ -1046,6 +1058,7 @@
         btn.classList.add('active');
         document.getElementById(tabName).classList.add('active');
         if (tabName === 'discovery') loadDiscovery();
+        if (tabName === 'bridge') loadBridgeUrls();
         if (tabName === 'mqtt') loadMqttStatus();
       });
     });
@@ -1449,6 +1462,48 @@
           : '<strong>MQTT:</strong> disabled in the active bridge configuration';
       } catch (err) {
         status.textContent = `MQTT status unavailable: ${err.message}`;
+      }
+    }
+
+    async function loadBridgeUrls() {
+      const container = document.getElementById('bridgeUrls');
+      try {
+        const [config, registry] = await Promise.all([
+          fetchJson(`${API_BASE}/config`),
+          fetchJson(`${API_BASE}/registry/devices`),
+        ]);
+        const addresses = config.bridge_addresses || [];
+        if (addresses.length === 0) {
+          container.textContent = 'No reachable non-internal IPv4 addresses were detected.';
+          return;
+        }
+
+        const apiUrls = addresses.map(({ interface: interfaceName, ip }) =>
+          `<li>${escapeHtml(interfaceName)} — <code>http://${escapeHtml(ip)}:${config.api_port}</code></li>`
+        ).join('');
+        const geekMagicDevices = (registry.devices || []).filter((device) =>
+          Number.isInteger(device.geekmagic_port)
+        );
+        const geekMagicUrls = geekMagicDevices.length
+          ? geekMagicDevices.map((device) => `
+            <div class="device-info">
+              <strong>${escapeHtml(device.name || device.switch_id)}</strong>
+              <ul>${addresses.map(({ interface: interfaceName, ip }) =>
+                `<li>${escapeHtml(interfaceName)} — <code>http://${escapeHtml(ip)}:${device.geekmagic_port}</code></li>`
+              ).join('')}</ul>
+            </div>
+          `).join('')
+          : '<p>No GeekMagic HTTP ports are configured. Set one in a device\'s Edit form.</p>';
+
+        container.innerHTML = `
+          <strong>Bridge API</strong>
+          <ul>${apiUrls}</ul>
+          <strong>Geek Magic endpoints</strong>
+          ${geekMagicUrls}
+          <small>Choose the host IP reachable from Home Assistant. The bridge add-on uses host networking, so it shares the HA host's network addresses.</small>
+        `;
+      } catch (err) {
+        container.textContent = `Bridge addresses unavailable: ${err.message}`;
       }
     }
 

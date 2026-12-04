@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.199
+
+- Add a Bridge URLs tab showing detected host IPv4 addresses, the bridge API
+  URL, and per-device Geek Magic endpoint URLs.
+
 ## 0.5.198
 
 - Return the unsupported brightness endpoint as HTTP 404 so Geek Magic HACS

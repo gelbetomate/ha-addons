@@ -3,6 +3,7 @@
 const { createServer } = require('http');
 const WebSocket = require('ws');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { createStreamManager } = require('./ump/videoStream');
 const { createVideoStreamer, defaultVideoPath } = require('./fileVideo');
@@ -531,6 +532,8 @@ function createApiServer({
           connected: Boolean(haClient?.getStatus?.().connected),
           ws_url: config.ha?.ws_url || '',
         },
+        api_port: apiPort,
+        bridge_addresses: getBridgeAddresses(),
       });
     }
 
@@ -1543,6 +1546,19 @@ function createApiServer({
       geekMagicServers.sync();
     },
   };
+}
+
+function getBridgeAddresses() {
+  const interfaces = os.networkInterfaces();
+  return Object.entries(interfaces).flatMap(([name, addresses]) =>
+    (addresses || [])
+      .filter((entry) =>
+        !entry.internal &&
+        (entry.family === 'IPv4' || entry.family === 4) &&
+        !entry.address.startsWith('169.254.')
+      )
+      .map((entry) => ({ interface: name, ip: entry.address }))
+  );
 }
 
 module.exports = { createApiServer };
