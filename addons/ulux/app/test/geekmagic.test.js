@@ -138,6 +138,11 @@ test('bridge routes GeekMagic image selections into its existing UMP streamers',
   try {
     await waitForEndpoint(geekMagicPort);
 
+    const displayLink = await fetch(`http://127.0.0.1:${geekMagicPort}/`, { redirect: 'manual' });
+    assert.equal(displayLink.status, 302);
+    assert.equal(displayLink.headers.get('location'), `http://127.0.0.1:${apiPort}/`);
+    await displayLink.text();
+
     const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
     const imageForm = new FormData();
     imageForm.append('file', new Blob([png], { type: 'image/png' }), 'dashboard.png');

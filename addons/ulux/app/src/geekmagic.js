@@ -2,6 +2,7 @@
 
 const { createServer } = require('http');
 const fs = require('fs');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 
@@ -13,6 +14,7 @@ function createGeekMagicServerManager({
   getDevices,
   displayImage,
   displayAnimation,
+  bridgeUiPort = 8099,
   reservedPorts = [],
   log,
 }) {
@@ -54,7 +56,12 @@ function createGeekMagicServerManager({
 
     for (const [switchId, device] of wanted) {
       if (servers.has(switchId)) continue;
-      const entry = createDeviceServer(device, { displayImage, displayAnimation, log });
+      const entry = createDeviceServer(device, {
+        displayImage,
+        displayAnimation,
+        bridgeUiPort,
+        log,
+      });
       servers.set(switchId, entry);
       entry.server.listen(device.geekmagic_port, '0.0.0.0', () => {
         log.info(
@@ -72,7 +79,7 @@ function createGeekMagicServerManager({
   return { sync, close };
 }
 
-function createDeviceServer(device, { displayImage, displayAnimation, log }) {
+function createDeviceServer(device, { displayImage, displayAnimation, bridgeUiPort, log }) {
   const images = new Map();
   let theme = 3;
   let currentImage = null;
@@ -107,6 +114,17 @@ function createDeviceServer(device, { displayImage, displayAnimation, log }) {
   async function handleRequest(req, res) {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     const pathname = url.pathname;
+    if (req.method === 'GET' && pathname === '/') {
+      const localAddress = String(req.socket.localAddress || '').replace(/^::ffff:/, '');
+      const addressFamily = net.isIP(localAddress);
+      if (!addressFamily) {
+        throw new Error('Cannot determine local bridge address for GeekMagic redirect');
+      }
+      const redirectHost = addressFamily === 6 ? `[${localAddress}]` : localAddress;
+      res.writeHead(302, { Location: `http://${redirectHost}:${bridgeUiPort}/` });
+      res.end();
+      return;
+    }
     if (req.method === 'GET' && pathname === '/app.json') {
       return respondJson(res, 200, {
         theme,

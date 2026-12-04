@@ -196,6 +196,7 @@ function createApiServer({
   });
   const geekMagicServers = createGeekMagicServerManager({
     getDevices: () => discoveryRegistry?.getStore?.()?.getAll?.() || [],
+    bridgeUiPort: apiPort,
     reservedPorts: [apiPort, config.wyoming_port || 10700],
     displayImage: async (device, image) => {
       const target = getSwitchTarget(device.switch_id);

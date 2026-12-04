@@ -1,5 +1,9 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.200
+
+- Redirect the Geek Magic device root link to the u::lux Bridge web interface.
+
 ## 0.5.199
 
 - Add a Bridge URLs tab showing detected host IPv4 addresses, the bridge API

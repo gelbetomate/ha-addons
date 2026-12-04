@@ -129,6 +129,8 @@ The per-device in-memory image cache is limited to 50 MiB (25 MiB per upload)
 and is cleared when the bridge restarts.
 Only the custom-image theme is supported; GeekMagic brightness controls are
 reported as unsupported because u::lux has no display-brightness endpoint.
+Opening the GeekMagic device's root link redirects to the bridge UI on its API
+port.
 This HTTP compatibility endpoint is unauthenticated, like the stock display
 firmware, so only enable it on a trusted network.
 
