@@ -36,6 +36,12 @@ test('GeekMagic compatibility endpoint accepts Ultra probes and streams uploaded
     const unsupportedTheme = await fetch(`http://127.0.0.1:${port}/set?theme=4`);
     assert.equal(unsupportedTheme.status, 501);
     await unsupportedTheme.text();
+    const unsupportedBrightness = await fetch(`http://127.0.0.1:${port}/brt.json`);
+    assert.equal(unsupportedBrightness.status, 404);
+    await unsupportedBrightness.text();
+    const images = await fetch(`http://127.0.0.1:${port}/filelist?dir=%2Fimage`);
+    assert.equal(images.status, 200);
+    assert.match(await images.text(), /<body><\/body>/);
 
     const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
     const form = new FormData();
@@ -55,6 +61,8 @@ test('GeekMagic compatibility endpoint accepts Ultra probes and streams uploaded
     assert.deepEqual(displayedImages[0].image.buffer, png);
     const storedImage = await fetch(`http://127.0.0.1:${port}/image/dashboard.png`);
     assert.deepEqual(Buffer.from(await storedImage.arrayBuffer()), png);
+    const listedImages = await fetch(`http://127.0.0.1:${port}/filelist?dir=%2Fimage`);
+    assert.match(await listedImages.text(), /href='\/image\/dashboard\.png'/);
 
     const gif = Buffer.from('GIF89a-image-data');
     const gifForm = new FormData();

@@ -1,5 +1,11 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.198
+
+- Return the unsupported brightness endpoint as HTTP 404 so Geek Magic HACS
+  v2.1.6 can complete its device setup without inventing a u::lux brightness.
+- Provide the image-list endpoint expected by the Geek Magic integration.
+
 ## 0.5.197
 
 - Document the GeekMagic HACS compatibility scope and clarify which

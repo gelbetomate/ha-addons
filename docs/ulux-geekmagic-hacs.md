@@ -83,6 +83,10 @@ Netzwerk freigegeben werden.
 
 - Die Bridge emuliert die für den SmallTV-Ultra-Pfad benötigten
   Identifikations-/Statusrouten sowie Upload und Bildauswahl.
+- `aydarik/hass-geekmagic` v2.1.6 fragt beim Setup `app.json`, `brt.json` und
+  `v.json` ab. Da u::lux keine Displayhelligkeit bereitstellt, antwortet die
+  Bridge auf `brt.json` mit HTTP 404; diese Integration behandelt den Endpunkt
+  als optional. Die Bildliste wird über `/filelist` abgefragt.
 - JPEG/PNG-Bilder werden an den bestehenden UMP-Bildstreamer weitergegeben;
   GIF-Uploads werden mit dem vorhandenen FFmpeg-Streamer animiert.
 - Die Bridge nutzt ihre konfigurierte u::lux-Streamauflösung, derzeit

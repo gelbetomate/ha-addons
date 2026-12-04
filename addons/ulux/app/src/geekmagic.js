@@ -121,7 +121,19 @@ function createDeviceServer(device, { displayImage, displayAnimation, log }) {
       return respondJson(res, 200, { total: MAX_CACHED_BYTES, free: MAX_CACHED_BYTES - used });
     }
     if (req.method === 'GET' && pathname === '/brt.json') {
-      return respondText(res, 501, 'Display brightness is not supported by u::lux');
+      return respondText(res, 404, 'Display brightness is not supported by u::lux');
+    }
+    if (req.method === 'GET' && pathname === '/filelist') {
+      const directory = url.searchParams.get('dir');
+      if (directory !== '/image' && directory !== '/image/' && directory !== '/gif') {
+        return respondText(res, 400, 'FAIL');
+      }
+      const extension = directory === '/gif' ? '.gif' : null;
+      const links = Array.from(images.keys())
+        .filter((filename) => !extension || path.extname(filename).toLowerCase() === extension)
+        .map((filename) => `<a href='/image/${filename}'>${filename}</a>`)
+        .join('\n');
+      return respondText(res, 200, `<html><body>${links}</body></html>`);
     }
     if (req.method === 'GET' && pathname.startsWith('/image/')) {
       const filename = path.posix.basename(pathname.slice('/image/'.length));
