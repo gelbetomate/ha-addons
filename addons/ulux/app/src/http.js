@@ -1250,12 +1250,17 @@ function createApiServer({
       }
 
       const controlPort = target.port || config.listen_port || 34988;
+      const telegram = buildTelegramForDevice(target.ump_device_id, target.ump_frame_version, ...messages);
       udpSend(
         target.ip,
         controlPort,
-        buildTelegramForDevice(target.ump_device_id, target.ump_frame_version, ...messages),
+        telegram,
       );
       log.info(`API: Sent UMP audio configuration to ${target.ip}:${controlPort}`);
+      log?.debug?.(
+        `UMP audio config details for ${switchId}: micOn=${micOn}, targetIp=${micOn ? targetIp : 'none'}, ` +
+        `audioPort=${audioPort}, highSensitivity=${highSensitivity}, txHex=${telegram.toString('hex')}`,
+      );
       return respond(res, 200, {
         ok: true,
         switch_id: switchId,

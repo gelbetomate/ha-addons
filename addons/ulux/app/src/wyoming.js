@@ -197,6 +197,10 @@ function createWyomingServer({
           }),
         );
         udpSend(state.outputTarget.ip, state.outputTarget.port, control);
+        log?.debug?.(
+          `Sent UMP AudioPlayRemote (wyoming) to ${state.outputTarget.ip}:${state.outputTarget.port} ` +
+          `(seq=${UMP_AUDIO_SEQUENCE_ID}, audioPort=${config.audio_port || DEFAULT_AUDIO_PORT}, txHex=${control.toString('hex')})`,
+        );
         state.outputSender.start();
         state.outputStarted = true;
         log.info(`Started u::lux UMP speaker stream for ${switchId}`);

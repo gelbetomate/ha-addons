@@ -44,11 +44,9 @@ function createAssistSessionManager({
   }
 
   function sendMessage(target, message) {
-    udpSend(
-      target.ip,
-      target.port,
-      buildTelegramForDevice(target.deviceId, target.frameVersion, message),
-    );
+    const telegram = buildTelegramForDevice(target.deviceId, target.frameVersion, message);
+    udpSend(target.ip, target.port, telegram);
+    return telegram;
   }
 
   function start(edge, notifyListeners = true) {
@@ -83,7 +81,13 @@ function createAssistSessionManager({
       log.warning(`Cannot start u::lux Assist session for ${switchId}: ${err.message}`);
       return false;
     }
-    sendMessage(target, message);
+    const telegram = sendMessage(target, message);
+    log?.debug?.(
+      `Sent UMP AudioRecord to ${target.ip}:${target.port} ` +
+      `(targetIp=${targetIp}, audioPort=${config.audio_port || 34980}, ` +
+      `highSensitivity=${config.assist_mic_high_sensitivity === true}, ` +
+      `txHex=${telegram.toString('hex')})`,
+    );
     sessions.set(switchId, {
       edge,
       target,

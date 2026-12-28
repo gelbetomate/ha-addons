@@ -688,3 +688,19 @@ Key log messages:
 - `Switch not yet discovered by bridge` — device added manually but not on network yet
 - `MQTT registry command received: action=add_device` — device added via MQTT
 - `Bridge shutting down, saving registry` — graceful shutdown
+
+### Audio Diagnostics (`0x99` / `0x9A` and UDP `34980`)
+
+Set `log_level: debug` in the add-on configuration to diagnose why remote playback (`AudioPlayRemote`) or microphone recording (`AudioRecord`) does not yet produce audio on a switch:
+
+1. **Test remote playback (`Play Radio` / `Play MP3`):**
+   - Check the log for `Sent UMP AudioPlayRemote ... txHex=` (confirms the `0x99` control telegram on UDP `34988` and its exact bytes).
+   - Check for `First outbound audio UDP packet sent to <ip>:34980 (890 bytes, head=...)` (confirms outbound PCM datagrams on UDP `34980`).
+   - Watch `ID-State` log lines for `audioActive=true` (and watch whether the switch opens its audio page after ~3 seconds on a continuous stream like `Play Radio`).
+   - Check `Stopped outbound audio stream ... (packetsSent=..., discardedBytes=...)` on short clips to see whether buffered audio remained unsent when `AudioStop` fired.
+2. **Test microphone recording (`AudioRecord`):**
+   - Configure `audio_target_ip` (reachable host IPv4) and `assist_mic_security_id` (matching `u::LuxConfig`), then trigger `ulux_display.configure_audio` (`mic_on: true`) or push-to-talk.
+   - Check the log for `Sent UMP AudioRecord ... txHex=` and `Audio UDP socket bound on 0.0.0.0:34980`.
+   - Look for `Audio packet #1 from <switch-ip>:<port> (<N> bytes, head=...)` or `Invalid audio packet ... (<N> bytes, head=...)` — this directly reveals whether the switch sends packets on UDP `34980` and exposes their exact length and header bytes.
+3. **Packet capture fallback:**
+   - If `0x99`/`0x9A` shows no `audioActive=true` and no inbound UDP `34980` packets, capture `udp.port == 34988 || udp.port == 34980` while running the official u::lux tool to compare control flags and frame headers.

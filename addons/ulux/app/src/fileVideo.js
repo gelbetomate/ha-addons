@@ -243,6 +243,10 @@ async function runVideo({
             }),
           );
           udpSend(remoteHost, remotePort, control);
+          log?.debug?.(
+            `Sent UMP AudioPlayRemote (video+audio) to ${remoteHost}:${remotePort} ` +
+            `(seq=${UMP_AUDIO_SEQUENCE_ID}, audioPort=${audioPort}, txHex=${control.toString('hex')})`,
+          );
           audioRemoteStarted = true;
           audioSender.start();
           log.info(`Starting outbound audio stream for ${switchId} to ${remoteHost}:${audioPort}`);

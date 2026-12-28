@@ -380,6 +380,19 @@ Next diagnostics must verify directly on-device whether `0x99`/`0x9A` control
 messages are accepted (e.g. audio page / `audio_active` state) and inspect the
 actual UDP `34980` datagram length/header emitted by the switch.
 
+#### Audio diagnostic procedure
+
+With `log_level: debug`, the bridge logs every step of both audio paths:
+
+1. **Control acceptance (`0x99` / `0x9A` on UDP `34988`):**
+   - `Sent UMP AudioPlayRemote ... txHex=...` and `Sent UMP AudioRecord ... txHex=...` record the exact outbound UMP control telegrams.
+   - `ID-State` logs include `audioActive=...` so test runs show immediately whether the switch activates its audio state (and/or switches to its audio page for streams >= 3 s).
+2. **UDP `34980` packet framing:**
+   - Outbound streams log `First outbound audio UDP packet sent to <ip>:34980 (<bytes> bytes, head=...)` and `Stopped outbound audio stream ... (packetsSent=..., discardedBytes=...)`.
+   - Inbound packets on UDP `34980` log `Audio packet #1..#5 from <ip>:<port> (<N> bytes, head=...)` (first 32 bytes as hex) and include `head=...` on `Invalid audio packet` warnings if length/framing differs from `890` bytes.
+3. **Packet capture comparison:**
+   - If the switch ignores `0x99`/`0x9A` or emits no packets on `34980`, capture `udp.port == 34988 || udp.port == 34980` during a working u::lux tool run to compare the exact control and stream headers.
+
 Reference check: XAMControl's `XAMUmpAudioPlayRemote` builds the UMP `0x99`
 control message with the same field order and stream parameters, but its
 `XAMUmpTelegram` audio-stream encoder is commented out. The local

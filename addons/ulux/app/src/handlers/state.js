@@ -112,8 +112,8 @@ function handleState(msg, ctx, { config, haClient, mqttClient, discoveryRegistry
   log.info(
     `ID-State from ${senderIp}:${senderPort} switch="${sw.name}" ` +
     `stateFlags=0x${stateFlags.toString(16).padStart(8, '0')} ` +
-    `displayActive=${decodedState.display_active} proximity=${decodedState.proximity_sensor} ` +
-    `initRequest=${initRequest} timeRequest=${timeRequest}`
+    `displayActive=${decodedState.display_active} audioActive=${decodedState.audio_active} ` +
+    `proximity=${decodedState.proximity_sensor} initRequest=${initRequest} timeRequest=${timeRequest}`
   );
 
   // ── Emit HA event ──────────────────────────────────────────────────────────

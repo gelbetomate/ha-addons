@@ -9,6 +9,7 @@ const test = require('node:test');
 const { PassThrough } = require('node:stream');
 const {
   DEFAULT_AUDIO_PORT,
+  createAudioTransport,
   buildUmpAudioDatagram,
   UMP_AUDIO_AMS_NET_ID,
 } = require('../src/audio');
@@ -307,6 +308,64 @@ test('rejects unsupported audio URL schemes and paths outside add-on assets', ()
     () => streamer.start('test-switch', { ...options, source: '../README.md' }),
     /inside the add-on assets directory/,
   );
+});
+
+test('logs debug hex headers for inbound UDP 34980 packets and AudioPlayRemote control', async () => {
+  const debugLogs = [];
+  const warningLogs = [];
+  const transport = createAudioTransport({
+    host: '127.0.0.1',
+    port: 0,
+    log: {
+      debug(message) { debugLogs.push(message); },
+      info() {},
+      warning(message) { warningLogs.push(message); },
+      error(message) { assert.fail(message); },
+    },
+  });
+
+  const dgram = require('node:dgram');
+  const sender = dgram.createSocket('udp4');
+  let boundPort;
+  const bound = new Promise((resolve) => {
+    const origDebug = debugLogs.push.bind(debugLogs);
+    debugLogs.push = (msg) => {
+      origDebug(msg);
+      const match = /^Audio UDP socket bound on [^:]+:(\d+)$/.exec(msg);
+      if (match) {
+        boundPort = Number(match[1]);
+        resolve();
+      }
+    };
+  });
+
+  transport.start();
+  try {
+    await withTimeout(bound, 'Audio transport did not bind');
+    const badPacket = Buffer.from('deadbeef01020304', 'hex');
+    await new Promise((resolve, reject) => {
+      sender.send(badPacket, boundPort, '127.0.0.1', (err) => (err ? reject(err) : resolve()));
+    });
+    // Trigger onFrame path to also exercise warning log with head hex
+    const unsub = transport.subscribe('127.0.0.1', () => {});
+    await new Promise((resolve, reject) => {
+      sender.send(badPacket, boundPort, '127.0.0.1', (err) => (err ? reject(err) : resolve()));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    unsub();
+
+    assert.ok(
+      debugLogs.some((msg) => msg.includes('Audio packet #1 from 127.0.0.1:') && msg.includes('head=deadbeef01020304')),
+      `Expected inbound hex debug log, got: ${JSON.stringify(debugLogs)}`,
+    );
+    assert.ok(
+      warningLogs.some((msg) => msg.includes('Invalid audio packet from 127.0.0.1:') && msg.includes('head=deadbeef01020304')),
+      `Expected invalid packet warning with hex, got: ${JSON.stringify(warningLogs)}`,
+    );
+  } finally {
+    sender.close();
+    transport.stop();
+  }
 });
 
 function withTimeout(promise, message) {

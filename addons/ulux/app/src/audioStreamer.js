@@ -30,14 +30,15 @@ function createAudioStreamer({
     state.finished = true;
     state.sender?.stop();
     if (state.remoteStarted) {
-      udpSend(
-        state.remoteHost,
-        state.remotePort,
-        buildTelegramForDevice(
-          state.deviceId,
-          state.frameVersion,
-          buildAudioStopMessage(),
-        ),
+      const stopTelegram = buildTelegramForDevice(
+        state.deviceId,
+        state.frameVersion,
+        buildAudioStopMessage(),
+      );
+      udpSend(state.remoteHost, state.remotePort, stopTelegram);
+      log?.debug?.(
+        `Sent UMP AudioStop to ${state.remoteHost}:${state.remotePort} ` +
+        `(txHex=${stopTelegram.toString('hex')})`,
       );
     }
     if (killProcess) state.process?.kill('SIGTERM');
@@ -193,6 +194,12 @@ async function runAudio(state, {
         }),
       );
       udpSend(state.remoteHost, state.remotePort, control);
+      log?.debug?.(
+        `Sent UMP AudioPlayRemote to ${state.remoteHost}:${state.remotePort} ` +
+        `(deviceId=${state.deviceId ?? 0x5d}, frameVersion=0x${Number(state.frameVersion ?? 0x0232).toString(16)}, ` +
+        `volume=${state.volume ?? 100}, playFlags=0x02, seq=${UMP_AUDIO_SEQUENCE_ID}, ` +
+        `audioPort=${audioPort}, txHex=${control.toString('hex')})`,
+      );
       state.remoteStarted = true;
       sender.start();
       log.info(

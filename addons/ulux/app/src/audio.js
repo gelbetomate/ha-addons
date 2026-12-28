@@ -44,6 +44,7 @@ function createAudioTransport({
   const socket = dgram.createSocket('udp4');
   const jitterBuffers = new Map();
   const subscribers = new Map();
+  const inboundHexLogCounts = new Map();
 
   socket.on('error', (err) => {
     log.error('Audio UDP socket error:', err.message);
@@ -51,10 +52,20 @@ function createAudioTransport({
 
   socket.on('message', (data, rinfo) => {
     const matchedSwitch = resolveSwitch(switches, rinfo.address, getSwitchByIp);
-    log.debug(
-      `Audio packet from ${rinfo.address}:${rinfo.port} ` +
-      `(${data.length} bytes)`,
-    );
+    const seenCount = (inboundHexLogCounts.get(rinfo.address) || 0) + 1;
+    inboundHexLogCounts.set(rinfo.address, seenCount);
+    const headHex = data.subarray(0, 32).toString('hex');
+    if (seenCount <= 5) {
+      log?.debug?.(
+        `Audio packet #${seenCount} from ${rinfo.address}:${rinfo.port} ` +
+        `(${data.length} bytes, head=${headHex})`,
+      );
+    } else {
+      log?.debug?.(
+        `Audio packet from ${rinfo.address}:${rinfo.port} ` +
+        `(${data.length} bytes)`,
+      );
+    }
 
     onPacket?.({
       raw: data,
@@ -86,7 +97,10 @@ function createAudioTransport({
       }
       jitter.push(frame);
     } catch (err) {
-      log.warning(`Invalid audio packet from ${rinfo.address}: ${err.message}`);
+      log?.warning?.(
+        `Invalid audio packet from ${rinfo.address}:${rinfo.port} ` +
+        `(${data.length} bytes, head=${headHex}): ${err.message}`,
+      );
     }
   });
 
@@ -124,6 +138,10 @@ function createAudioTransport({
 
   return {
     start() {
+      socket.once('listening', () => {
+        const address = socket.address();
+        log?.debug?.(`Audio UDP socket bound on ${address.address}:${address.port}`);
+      });
       socket.bind(port, host);
     },
     stop() {
@@ -175,6 +193,7 @@ function createPcmSender({
   let pending = Buffer.alloc(0);
   let timer = null;
   let firstPacketSent = false;
+  let packetsSent = 0;
 
   function flush() {
     if (pending.length < info.payloadBytes) return;
@@ -193,10 +212,14 @@ function createPcmSender({
     } else {
       packet = Buffer.from(payload);
     }
+    packetsSent += 1;
     send(remoteHost, packet, remotePort, () => {
       if (firstPacketSent) return;
       firstPacketSent = true;
-      log.info(`First outbound audio UDP packet sent to ${remoteHost}:${remotePort}`);
+      log?.info?.(
+        `First outbound audio UDP packet sent to ${remoteHost}:${remotePort} ` +
+        `(${packet.length} bytes, head=${packet.subarray(0, 16).toString('hex')})`,
+      );
     });
   }
 
@@ -211,8 +234,12 @@ function createPcmSender({
     stop() {
       if (timer) clearInterval(timer);
       timer = null;
+      const discardedBytes = pending.length;
       pending = Buffer.alloc(0);
-      log.debug(`Stopped outbound audio stream to ${remoteHost}:${remotePort}`);
+      log?.debug?.(
+        `Stopped outbound audio stream to ${remoteHost}:${remotePort} ` +
+        `(packetsSent=${packetsSent}, discardedBytes=${discardedBytes})`,
+      );
     },
   };
 }
