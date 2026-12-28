@@ -85,8 +85,7 @@ function createAssistSessionManager({
     log?.debug?.(
       `Sent UMP AudioRecord to ${target.ip}:${target.port} ` +
       `(targetIp=${targetIp}, audioPort=${config.audio_port || 34980}, ` +
-      `highSensitivity=${config.assist_mic_high_sensitivity === true}, ` +
-      `txHex=${telegram.toString('hex')})`,
+      `highSensitivity=${config.assist_mic_high_sensitivity === true})`,
     );
     sessions.set(switchId, {
       edge,

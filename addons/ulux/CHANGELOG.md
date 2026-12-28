@@ -1,5 +1,10 @@
 # u::Lux UMP Bridge Changelog
 
+## 0.5.206
+
+- Keep the microphone security ID out of debug logs and clarify the inbound
+  audio diagnostics.
+
 ## 0.5.205
 
 - Fix audio-only streams failing with `finish is not defined` when FFmpeg exits.

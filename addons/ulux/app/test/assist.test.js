@@ -8,6 +8,7 @@ const { MessageIds } = require('../src/ump/messageIds');
 test('starts UMP recording on PTT and sends AudioStop on release', () => {
   const sent = [];
   const states = [];
+  const debugLogs = [];
   const manager = createAssistSessionManager({
     config: {
       assist_ptt_key: 1,
@@ -21,7 +22,12 @@ test('starts UMP recording on PTT and sends AudioStop on release', () => {
       sent.push({ ip, port, data });
     },
     haClient: null,
-    log: { info() {}, warning(message) { assert.fail(message); }, error() {} },
+    log: {
+      debug(message) { debugLogs.push(message); },
+      info() {},
+      warning(message) { assert.fail(message); },
+      error() {},
+    },
     getDeviceTarget: () => ({
       ip: '192.0.2.25',
       port: 34988,
@@ -45,6 +51,9 @@ test('starts UMP recording on PTT and sends AudioStop on release', () => {
   assert.equal(sent[0].data.readUInt16LE(12), 0x5D);
   assert.equal(sent[0].data.readUInt8(17), MessageIds.AudioRecord);
   assert.equal(sent[0].data.readUInt32LE(32), 0x12345678);
+  assert.ok(debugLogs.some((message) => message.includes('Sent UMP AudioRecord')));
+  assert.ok(debugLogs.every((message) => !message.includes('txHex=')));
+  assert.ok(debugLogs.every((message) => !message.includes('78563412')));
   assert.deepEqual(states, ['started']);
 
   manager.handleKey({

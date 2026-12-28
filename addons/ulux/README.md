@@ -700,7 +700,7 @@ Set `log_level: debug` in the add-on configuration to diagnose why remote playba
    - Check `Stopped outbound audio stream ... (packetsSent=..., discardedBytes=...)` on short clips to see whether buffered audio remained unsent when `AudioStop` fired.
 2. **Test microphone recording (`AudioRecord`):**
    - Configure `audio_target_ip` (reachable host IPv4) and `assist_mic_security_id` (matching `u::LuxConfig`), then trigger `ulux_display.configure_audio` (`mic_on: true`) or push-to-talk.
-   - Check the log for `Sent UMP AudioRecord ... txHex=` and `Audio UDP socket bound on 0.0.0.0:34980`.
+   - Check the log for `Sent UMP AudioRecord ...` and `Audio UDP socket bound on 0.0.0.0:34980`. The recording log omits the microphone security ID.
    - Look for `Audio packet #1 from <switch-ip>:<port> (<N> bytes, head=...)` or `Invalid audio packet ... (<N> bytes, head=...)` — this directly reveals whether the switch sends packets on UDP `34980` and exposes their exact length and header bytes.
 3. **Packet capture fallback:**
    - If `0x99`/`0x9A` shows no `audioActive=true` and no inbound UDP `34980` packets, capture `udp.port == 34988 || udp.port == 34980` while running the official u::lux tool to compare control flags and frame headers.

@@ -1259,7 +1259,7 @@ function createApiServer({
       log.info(`API: Sent UMP audio configuration to ${target.ip}:${controlPort}`);
       log?.debug?.(
         `UMP audio config details for ${switchId}: micOn=${micOn}, targetIp=${micOn ? targetIp : 'none'}, ` +
-        `audioPort=${audioPort}, highSensitivity=${highSensitivity}, txHex=${telegram.toString('hex')}`,
+        `audioPort=${audioPort}, highSensitivity=${highSensitivity}`,
       );
       return respond(res, 200, {
         ok: true,

@@ -94,6 +94,7 @@ test('audio config API uses UMP AudioRecord, AudioStop, and AudioVolume messages
     resolveListening = resolve;
   });
   const sent = [];
+  const debugLogs = [];
   const api = createApiServer({
     config: {
       api_port: apiPort,
@@ -125,7 +126,7 @@ test('audio config API uses UMP AudioRecord, AudioStop, and AudioVolume messages
     },
     persistConfig: async () => {},
     log: {
-      debug() {},
+      debug(message) { debugLogs.push(message); },
       info(message) {
         if (message.startsWith('HTTP API server listening')) resolveListening();
       },
@@ -155,6 +156,9 @@ test('audio config API uses UMP AudioRecord, AudioStop, and AudioVolume messages
     assert.equal(sent[0].data.readUInt32LE(32), 0x12345678);
     assert.equal(sent[0].data.readUInt8(49), MessageIds.AudioVolume);
     assert.equal(sent[0].data.readUInt8(52), 55);
+    assert.ok(debugLogs.some((message) => message.includes('UMP audio config details')));
+    assert.ok(debugLogs.every((message) => !message.includes('txHex=')));
+    assert.ok(debugLogs.every((message) => !message.includes('78563412')));
 
     const stopped = await fetch(url, {
       method: 'POST',

@@ -382,10 +382,10 @@ actual UDP `34980` datagram length/header emitted by the switch.
 
 #### Audio diagnostic procedure
 
-With `log_level: debug`, the bridge logs every step of both audio paths:
+With `log_level: debug`, the bridge logs key diagnostics for both audio paths:
 
 1. **Control acceptance (`0x99` / `0x9A` on UDP `34988`):**
-   - `Sent UMP AudioPlayRemote ... txHex=...` and `Sent UMP AudioRecord ... txHex=...` record the exact outbound UMP control telegrams.
+   - `Sent UMP AudioPlayRemote ... txHex=...` records the playback control telegram. `Sent UMP AudioRecord ...` confirms the recording request without logging its microphone security ID; use a packet capture if the exact bytes need inspection.
    - `ID-State` logs include `audioActive=...` so test runs show immediately whether the switch activates its audio state (and/or switches to its audio page for streams >= 3 s).
 2. **UDP `34980` packet framing:**
    - Outbound streams log `First outbound audio UDP packet sent to <ip>:34980 (<bytes> bytes, head=...)` and `Stopped outbound audio stream ... (packetsSent=..., discardedBytes=...)`.

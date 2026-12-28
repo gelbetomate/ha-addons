@@ -310,7 +310,7 @@ test('rejects unsupported audio URL schemes and paths outside add-on assets', ()
   );
 });
 
-test('logs debug hex headers for inbound UDP 34980 packets and AudioPlayRemote control', async () => {
+test('logs debug headers and warnings for malformed inbound audio packets', async () => {
   const debugLogs = [];
   const warningLogs = [];
   const transport = createAudioTransport({
