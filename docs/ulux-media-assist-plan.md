@@ -34,22 +34,27 @@ Home Assistant Assist / Music Assistant
 
 Die Bridge bleibt der einzige Besitzer der UMP-/UDP-Kommunikation. Die Home-Assistant-Integration steuert Entitaeten, Services und Zustandsabbildung.
 
-## Bestaetigte Audio-Netzwerkarchitektur
+## Audio-Netzwerkarchitektur (Steuerpfad bestaetigt, Datenpaket-Header noch unbestaetigt)
 
-- UMP-Steuerkanal: UDP `34988` fuer `AudioRecord`, `AudioPlayRemote`,
-  `AudioVolume` und `AudioStop`.
-- Audio-Datenkanal: UDP `34980` fuer UMP-Datagramme mit 8-Byte
-  Stream-ID/AMSNetID-Header und 882 Bytes 22.05-kHz-Mono-PCM.
+- UMP-Steuerkanal: UDP `34988` fuer `AudioRecord` (`0x9A`), `AudioPlayRemote`
+  (`0x99`), `AudioVolume` (`0x91`) und `AudioStop` (`0x92`).
+- Audio-Datenkanal: UDP `34980` (`0x88A4`). Die Bridge verwendet aktuell als
+  **vorlaeufige, unbestaetigte Arbeitsannahme** einen 8-Byte-Header
+  (`SequenceID` + `AMSNetID`) vor 882 Bytes 22.05-kHz-Mono-PCM; im Test am
+  u::lux liefern sowohl Wiedergabe (`AudioPlayRemote`) als auch Aufnahme
+  (`AudioRecord`) bisher noch kein funktionierendes Audio. Eine separate
+  USP-Spezifikation liegt nicht vor und wird nicht vorausgesetzt — die
+  Pruefung erfolgt direkt ueber `0x99`/`0x9A` und reale `34980`-Pakete.
 - `AudioRecord` traegt die Ziel-IP, aber keinen Ziel-Port. Die Ziel-IP muss
   ueber `audio_target_ip` auf den erreichbaren HA-/Add-on-Host zeigen; der
-  Bridge-Empfangsport ist die Add-on-Option `audio_port`.
+  Bridge-Empfangsport ist `audio_port` (`34980`).
 - `AudioStop` mit `StopNormal` beendet sowohl normale Wiedergabe als auch
   Mikrofonaufnahme.
 
 Der Bridge-Audiotransport ist ein separater UDP-Socket auf Port `34980`. Er
-dekodiert UMP-Aufnahmepakete sowie die weiterhin unterstuetzten generischen
-PCM-/A-Law-Formate. Wyoming nimmt fuer u::lux nur UMP-Stream-ID `1` an und
-sendet Lautsprecher-PCM mit demselben UMP-Streamheader zurueck.
+dekodiert neben generischen PCM-/A-Law-Formaten aktuell den vorlaeufigen
+8-Byte-Header. Wyoming nimmt fuer u::lux nur Stream-ID `1` an und sendet
+Lautsprecher-PCM mit demselben unbestaetigten Header zurueck.
 
 Home Assistant kann die Aufnahme ueber `ulux_display.configure_audio`
 steuern. Die fruehere proprietaere 16-Byte-`ULUX`-ControlMessage auf UDP
@@ -156,10 +161,9 @@ am realen u::lux bestaetigt werden.
 - [x] lokale Sounds, Lautstaerke und Stop als HA-`media_player` anbinden.
 - [x] Experimentelles `ULUX`-Audio-Control-Frame durch UMP ersetzen.
 - [x] PCM-/A-Law-Audioframes mit optionalem 4-Byte-Header dekodieren.
-- [x] UMP `AudioRecord`-Frames mit passender SequenceID und
-  MicrophoneSecurityID senden und empfangene UMP-Audiodatagramme dekodieren.
-- [x] UMP-Aufnahme mit `AudioStop` (`StopNormal`) sicher beenden.
-- [x] 60-ms-Jitterpuffer und 20-ms-PCM-Ausgang implementieren.
+- [ ] `AudioRecord` (`0x9A`) und eingehende UDP-`34980`-Audiodatagramme auf dem echten u::lux verifizieren (Bridge-Code vorhanden, am Geraet noch nicht bestaetigt).
+- [x] UMP-Steuertelegramm `AudioStop` (`StopNormal`) senden.
+- [x] 60-ms-Jitterpuffer und 20-ms-PCM-Ausgang in der Bridge implementieren.
 - [ ] Seitenwechsel als Streamvorbereitung anbinden.
 - [x] exklusiven Bildstreammodus in der Bridge einfuehren.
 - Bildfolgen als Teststream stabilisieren.
@@ -175,11 +179,11 @@ am realen u::lux bestaetigt werden.
 
 - [x] `ulux_key`-Events als ersten Push-to-talk-Trigger anbinden.
 - [ ] `KeyAction` erst nach bestaetigtem Payload als alternativen Trigger ergaenzen.
-- [x] UMP `AudioRecord` fuer Mikrofonziel, Aktivierung und Empfindlichkeit senden.
-- [x] Normalisierte Audioframes ueber einen bidirektionalen Bridge-WebSocket bereitstellen.
+- [ ] UMP `AudioRecord` (`0x9A`) am echten u::lux bestaetigen (Telegrammversand in Bridge implementiert, UDP-`34980`-Antwortpaket noch unbestaetigt).
+- [x] Normalisierte Audioframes ueber einen bidirektionalen Bridge-WebSocket bereitstellen (Bridge-intern).
 - [ ] u::lux-Mikrofon als native HA-`assist_satellite`-Entitaet bereitstellen (Wyoming-Protokoll aktuell optional).
 - `assist_satellite` an die HA-Assist-Pipeline anbinden.
-- [x] Audioantwort ueber UDP `34980` ausgeben und vorher per UMP `AudioPlayRemote` freischalten.
+- [ ] Audioantwort ueber UDP `34980` nach `AudioPlayRemote` (`0x99`) am echten u::lux verifizieren (bisher keine Audioausgabe am Schalter).
 - Aufnahme nach Abschluss, Timeout oder Stop-Taste sicher beenden.
 
 ### Phase 5: Music Assistant

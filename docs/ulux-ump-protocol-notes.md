@@ -331,19 +331,24 @@ The protocol-tool example shows:
   the audio-data packets must use the same identifier. The bridge's current
   stream uses SequenceID `1`.
 
-The bridge's audio-only `AudioPlayRemote` control now uses the playback example's
-`PlayFlags=0x02`, sequence `1`, 882-byte PCM payloads every 20 ms, and broadcast
-IP. Its audio datagram header contains SequenceID `1` and AMSNetID
-`255.255.255.255.1.1`. The control example disables AMSNetID checking, so its
-empty AMSNetID does not filter that stream. The precise byte order of the
-audio-datagram header is not shown in these pages, and the examples do not
-include a captured UDP audio-data packet.
+The bridge's audio-only `AudioPlayRemote` (`0x99`) control uses the playback
+example's `PlayFlags=0x02`, sequence `1`, `BytesPerFrame=882`,
+`DelayBetweenFrames=20000`, and broadcast IP `255.255.255.255`. For the UDP
+`34980` (`0x88A4`) data packets, the bridge currently prepends a tentative
+8-byte header (`SequenceID=1` as 2-byte LE + `AMSNetID=[255,255,255,255,1,1]`)
+before the 882-byte PCM payload. That 8-byte data-packet layout is an
+unverified assumption: although the UMP 2.43 PDF changelog notes `XX_AudioStream`
+moving to `USP`, no separate USP specification is present or pursued here.
+Diagnostics should verify `ID-AudioPlayRemote` (`0x99`) and `ID-AudioRecord`
+(`0x9A`) behavior and UDP `34980` packet framing directly against the physical
+u::lux rather than assuming an external USP spec.
 
 The bridge's Assist capture path sends `ID_AUDIORECORD` (`0x9A`) with the
 configured project MicrophoneSecurityID, target IP, stream ID `1`, and 882-byte
-frames. It parses the 8-byte stream/AMSNetID header plus 882-byte PCM payload
-and uses `AudioStop` for termination. The experimental 16-byte `ULUX` control
-frame and UDP port `35004` have been removed from the bridge path.
+frames, and attempts to parse the same tentative 8-byte stream/AMSNetID header
+plus 882-byte PCM payload on UDP `34980`, using `AudioStop` (`0x92`) for
+termination. The experimental 16-byte `ULUX` control frame and UDP port `35004`
+have been removed from the bridge path.
 
 `AudioPlayRemote` defaults to volume 100, with the Alarm flag clear; the UMP
 spec allows volume changes during playback through `AudioVolume` or the
@@ -366,6 +371,14 @@ incorrect destination port) and 888 video datagrams to UDP 34988, with no send
 error. Both outputs pause for about
 five seconds in the captured interval, so the log does not establish continuous
 audio reception by the switch.
+
+Subsequent update and testing status (`0.5.195`–`0.5.205`): UDP destination port
+`34980` (`0x88A4`) is now used consistently and audio stream completion was
+fixed, yet hardware tests of both `AudioPlayRemote` playback and `AudioRecord`
+still do not produce audio output or verified capture on the physical u::lux.
+Next diagnostics must verify directly on-device whether `0x99`/`0x9A` control
+messages are accepted (e.g. audio page / `audio_active` state) and inspect the
+actual UDP `34980` datagram length/header emitted by the switch.
 
 Reference check: XAMControl's `XAMUmpAudioPlayRemote` builds the UMP `0x99`
 control message with the same field order and stream parameters, but its

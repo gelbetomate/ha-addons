@@ -5,11 +5,11 @@ This Home Assistant integration renders dashboards for u::lux Switch IP devices 
 The supported u::lux feature comparison is documented in
 [ulux-feature-matrix.md](../../docs/ulux-feature-matrix.md).
 
-GeekMagic HACS kann den bisherigen Pillow-Renderer ergänzen oder dessen
-Dashboard-Aufgabe übernehmen; es ersetzt aber nicht die u::lux-Entitäten und
-Hardware-Services dieser Integration. Siehe die
-[GeekMagic-Migrationsübersicht](../../docs/ulux-geekmagic-hacs.md) zur
-Entscheidung, ob `ulux_display` installiert bleiben soll.
+GeekMagic HACS can complement the built-in Pillow renderer or take over its
+dashboard views, but it does not replace this integration's u::lux entities and
+hardware services. See the
+[GeekMagic migration overview](../../docs/ulux-geekmagic-hacs.md) to decide
+whether `ulux_display` should remain installed.
 
 An example for controlling all four LEDs via a Home Assistant action and MQTT
 is available in [ulux-mqtt-workplan.md](../../docs/ulux-mqtt-workplan.md).
@@ -83,8 +83,9 @@ switch and direct HTTP(S) audio URLs. For a finite remote audio file, set
 `extra: { realtime: true }` in the `media_player.play_media` action so the
 bridge paces FFmpeg input; live radio URLs default to unpaced input. The bridge
 fetches and transmits the selected source. HA `media-source://` IDs and actual
-playback status feedback are not yet supported, and remote audio playback still
-needs confirmation on the physical u::lux.
+playback status feedback are not yet supported, and remote audio playback
+(`AudioPlayRemote` / UDP `34980`) is experimental and does not yet produce verified
+audio on the physical u::lux.
 
 ## Installation
 

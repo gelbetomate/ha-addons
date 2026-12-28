@@ -138,13 +138,13 @@ port.
 This HTTP compatibility endpoint is unauthenticated, like the stock display
 firmware, so only enable it on a trusted network.
 
-**Wichtig zur Rolle von `ulux_display`:** GeekMagic übernimmt das Rendern und
-die Dashboard-Ansichten, aber nicht u::lux-Sensoren, Tasten-Entitäten,
-LED-/Text-/Seitensteuerung oder Audio-Services. Die bisherige Integration kann
-für diese Funktionen parallel installiert bleiben; ihren eigenen Renderer
-entfernt die GeekMagic-Installation nicht. Die vollständige Abgrenzung und
-Deinstallationsoptionen stehen in der
-[GeekMagic-/u::lux-Migrationsübersicht](../../docs/ulux-geekmagic-hacs.md).
+**Role of `ulux_display`:** GeekMagic handles dashboard rendering and views,
+not u::lux sensors, key entities, LED/text/page control, or audio services. The
+existing integration can remain installed alongside GeekMagic for those
+u::lux-specific functions; installing GeekMagic does not remove its built-in
+renderer. See the
+[GeekMagic / u::lux migration overview](../../docs/ulux-geekmagic-hacs.md) for
+separation details and removal options.
 
 `ulux_display.configure_audio` sends UMP `AudioRecord`/`AudioStop` and
 `AudioVolume` messages over UDP `34988`. The recording target IP is carried in
@@ -160,17 +160,19 @@ ws://<bridge>:8099/api/audio/ws/<switch_id>?mode=send
 ws://<bridge>:8099/api/audio/ws/<switch_id>?mode=duplex
 ```
 
-`receive` starts UMP `AudioRecord` and sends matching microphone frames as JSON
-metadata plus binary 22.05-kHz mono PCM payloads. `send` accepts binary
-22.05-kHz mono PCM, starts UMP `AudioPlayRemote` on the first frame, and sends
-882-byte UMP audio packets every 20 ms. Receive mode requires
+`receive` starts UMP `AudioRecord` and forwards matching microphone frames as
+JSON metadata plus binary 22.05-kHz mono PCM payloads. `send` accepts binary
+22.05-kHz mono PCM, sends UMP `AudioPlayRemote` on the first frame, and
+transmits 20-ms audio packets on UDP `34980`. Receive mode requires
 `audio_target_ip` and `assist_mic_security_id`; send mode does not.
 
 The audio transport is intentionally separate from the UMP control listener.
-It decodes UMP audio datagrams (8-byte stream/AMSNetID header plus 882 bytes of
-22.05-kHz mono PCM) as well as the older raw/generic frame formats. Wyoming
-forwards only UMP microphone stream ID `1`; speaker output uses the matching
-UMP stream ID and 20-ms packet pacing.
+Currently it uses an unverified experimental 8-byte `SequenceID`/`AMSNetID`
+header plus 882 bytes of 22.05-kHz mono PCM (alongside older raw/generic frame
+formats). Both `AudioPlayRemote` playback and `AudioRecord` capture over UDP
+`34980` are still experimental and have not yet produced verified audio on the
+physical u::lux. Wyoming forwards UMP microphone stream ID `1` and sends
+speaker output with the matching stream ID and 20-ms pacing.
 
 ### What It Does NOT Do
 
@@ -599,8 +601,10 @@ noticeably less judder. Current playback is considered satisfactory overall.
 The timed report was made with the preceding 9 fps setting; the current 10 fps
 default has not been separately timed in the log.
 
-The audio-only streaming route and video-audio conversion path are implemented,
-but remote-stream playback on the u::lux has not yet been verified on-device.
+The audio-only streaming route (`Play MP3`, `Play Radio`, `media_player`,
+Wyoming speaker) and `AudioRecord` paths use UMP `0x99`/`0x9A` on UDP `34988`
+plus UDP `34980` PCM packets, but neither remote audio playback nor microphone
+recording has produced verified audio on the physical u::lux yet.
 
 ---
 
